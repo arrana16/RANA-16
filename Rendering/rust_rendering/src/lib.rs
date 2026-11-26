@@ -21,6 +21,7 @@ pub struct State {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    pipeline: wgpu::RenderPipeline,
 }
 
 impl State {
@@ -37,6 +38,13 @@ impl State {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await?;
+
+        let source = include_str!("triangle.wgsl");
+
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Example shader"),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
         let config = surface
             .get_default_config(
                 &adapter,
@@ -45,6 +53,41 @@ impl State {
             )
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
+        let vertex = wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vertex_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        };
+
+        let targets = [Some(wgpu::ColorTargetState {
+            format: config.format,
+            blend: None,
+            write_mask: wgpu::ColorWrites::ALL,
+        })];
+
+        let fragment = wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fragment_main"),
+            targets: &targets,
+            compilation_options: Default::default(),
+        };
+
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Solid triangle"),
+            layout: None,
+            vertex,
+            fragment: Some(fragment),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
         let size = window.inner_size();
         let mut state = Self {
             window,
@@ -52,6 +95,7 @@ impl State {
             device,
             queue,
             config,
+            pipeline,
         };
         state.resize(size.width, size.height);
 
@@ -109,7 +153,9 @@ impl State {
                 ..Default::default()
             };
 
-            let _pass = encoder.begin_render_pass(&descriptor);
+            let mut pass = encoder.begin_render_pass(&descriptor);
+            pass.set_pipeline(&self.pipeline);
+            pass.draw(0..3, 0..1);
         }
 
         let commands = encoder.finish();
