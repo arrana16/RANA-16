@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use log::info;
+use wgpu::util::DeviceExt;
 use winit::{
     application::ApplicationHandler,
     event::*,
@@ -22,6 +23,8 @@ pub struct State {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
 }
 
 impl State {
@@ -53,10 +56,42 @@ impl State {
             )
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
+        let positions: [[f32; 2]; 4] = [
+            [-0.5, -0.4], // 0: bottom left
+            [0.5, -0.4],  // 1: bottom right
+            [0.5, 0.4],   // 2: top right
+            [-0.5, 0.4],  // 3: top left
+        ];
+
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Rectangle positions"),
+            contents: bytemuck::cast_slice(&positions),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+
+        let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Rectangle Indices"),
+            contents: bytemuck::cast_slice(&indices),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        let attributes = [wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x2,
+            offset: 0,
+            shader_location: 0,
+        }];
+
+        let buffer_layouts = [Some(wgpu::VertexBufferLayout {
+            array_stride: 8,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attributes,
+        })];
+
         let vertex = wgpu::VertexState {
             module: &shader,
-            entry_point: Some("vertex_main"),
-            buffers: &[],
+            entry_point: Some("place_vertex"),
+            buffers: &buffer_layouts,
             compilation_options: Default::default(),
         };
 
@@ -96,6 +131,8 @@ impl State {
             queue,
             config,
             pipeline,
+            vertex_buffer,
+            index_buffer,
         };
         state.resize(size.width, size.height);
 
@@ -155,7 +192,9 @@ impl State {
 
             let mut pass = encoder.begin_render_pass(&descriptor);
             pass.set_pipeline(&self.pipeline);
-            pass.draw(0..3, 0..1);
+            pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+            pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            pass.draw_indexed(0..6, 0, 0..1);
         }
 
         let commands = encoder.finish();
