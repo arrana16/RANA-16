@@ -35,6 +35,16 @@ impl State {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await?;
+        let config = surface
+            .get_default_config(
+                &adapter,
+                window.inner_size().width,
+                window.inner_size().height,
+            )
+            .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
+
+        surface.configure(&device, &config);
+
         log::info!("adapter: {:?}", adapter);
         Ok(Self {
             window,
@@ -50,12 +60,50 @@ impl State {
 
     pub fn render(&mut self) {
         // self.window.request_redraw();
-        let clear_color = wgpu::Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.0,
+        let clear_color = wgpu::Color::GREEN;
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            status => {
+                log::warn!("Skipping redraw: {status:?}");
+                return;
+            }
         };
+
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+
+        let descriptor = wgpu::CommandEncoderDescriptor {
+            label: Some("Clear canvas"),
+        };
+
+        let mut encoder = self.device.create_command_encoder(&descriptor);
+        let color_attachment = wgpu::RenderPassColorAttachment {
+            view: &view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(clear_color),
+                store: wgpu::StoreOp::Store,
+            },
+        };
+
+        {
+            let attachments = [Some(color_attachment)];
+
+            let descriptor = wgpu::RenderPassDescriptor {
+                label: Some("Clear canvas pass"),
+                color_attachments: &attachments,
+                ..Default::default()
+            };
+
+            let _pass = encoder.begin_render_pass(&descriptor);
+        }
+
+        let commands = encoder.finish();
+        self.queue.submit([commands]);
+        self.queue.present(frame);
         log::info!("{:?}", clear_color);
         // We'll do more stuff here in the next tutorial
     }
