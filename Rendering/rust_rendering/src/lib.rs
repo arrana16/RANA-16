@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use log::info;
 use winit::{
     application::ApplicationHandler,
     event::*,
@@ -19,6 +20,7 @@ pub struct State {
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
 }
 
 impl State {
@@ -43,19 +45,28 @@ impl State {
             )
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
-        surface.configure(&device, &config);
-
-        log::info!("adapter: {:?}", adapter);
-        Ok(Self {
+        let size = window.inner_size();
+        let mut state = Self {
             window,
             surface,
             device,
             queue,
-        })
+            config,
+        };
+        state.resize(size.width, size.height);
+
+        log::info!("adapter: {:?}", adapter);
+        Ok(state)
     }
 
-    pub fn resize(&mut self, _width: u32, _height: u32) {
-        // We'll do stuff here in the next tutorial
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width > 0 && height > 0 {
+            log::info!("width: {:?}, height: {:?}", width, height);
+            self.config.width = width;
+            self.config.height = height;
+            self.surface.configure(&self.device, &self.config);
+            self.window.request_redraw();
+        }
     }
 
     pub fn render(&mut self) {
