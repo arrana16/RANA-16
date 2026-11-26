@@ -31,6 +31,35 @@ impl State {
     // We don't need this to be async right now,
     // but we will in the next tutorial
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
+        let asset = gltf::Gltf::from_slice(include_bytes!("../../../CAD/RANA16.glb"))?;
+        let blob = asset
+            .blob
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("Missing embedded GLB data"))?;
+
+        let mesh = asset
+            .meshes()
+            .find(|mesh| mesh.name() == Some("RANA-16 v5"))
+            .ok_or_else(|| anyhow::anyhow!("Mesh not found"))?;
+
+        let primitive = mesh
+            .primitives()
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Mesh has no primitives"))?;
+
+        let reader = primitive.reader(|_| Some(blob));
+        let positions: Vec<[f32; 3]> = reader
+            .read_positions()
+            .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?
+            .collect();
+        let indices: Vec<u32> = reader
+            .read_indices()
+            .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
+            .into_u32()
+            .collect();
+
+        log::info!("{:?} {:?}", positions.len(), indices.len());
+
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
         let options = wgpu::RequestAdapterOptions {
