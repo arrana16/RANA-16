@@ -22,6 +22,7 @@ pub struct State {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    depth_view: Option<wgpu::TextureView>,
     pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -167,6 +168,7 @@ impl State {
             device,
             queue,
             config,
+            depth_view: None,
             pipeline,
             vertex_buffer,
             index_buffer,
@@ -184,6 +186,24 @@ impl State {
             self.config.width = width;
             self.config.height = height;
             self.surface.configure(&self.device, &self.config);
+
+            let depth_texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Frame depth"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Depth24Plus,
+                mip_level_count: 1,
+                sample_count: 1,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            info!("Depth texture size: {:?}", depth_texture.size());
+            self.depth_view = Some(depth_texture.create_view(&Default::default()));
+
             self.window.request_redraw();
         }
     }
