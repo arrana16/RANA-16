@@ -43,21 +43,36 @@ impl State {
             .find(|mesh| mesh.name() == Some("RANA-16 v5"))
             .ok_or_else(|| anyhow::anyhow!("Mesh not found"))?;
 
-        let primitive = mesh
-            .primitives()
-            .next()
-            .ok_or_else(|| anyhow::anyhow!("Mesh has no primitives"))?;
+        let mut positions = Vec::<[f32; 3]>::new();
+        let mut indices = Vec::<u32>::new();
 
-        let reader = primitive.reader(|_| Some(blob));
-        let positions: Vec<[f32; 3]> = reader
-            .read_positions()
-            .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?
-            .collect();
-        let indices: Vec<u32> = reader
-            .read_indices()
-            .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
-            .into_u32()
-            .collect();
+        for primitive in mesh.primitives() {
+            if primitive.mode() != gltf::mesh::Mode::Triangles {
+                anyhow::bail!("Expected a triangle list for each device mesh primitive");
+            }
+
+            let reader = primitive.reader(|_| Some(blob));
+            let base_vertex = u32::try_from(positions.len())?;
+            let primitive_positions = reader
+                .read_positions()
+                .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?;
+            let primitive_indices = reader
+                .read_indices()
+                .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
+                .into_u32();
+
+            positions.extend(primitive_positions);
+            for index in primitive_indices {
+                let combined_index = base_vertex
+                    .checked_add(index)
+                    .ok_or_else(|| anyhow::anyhow!("Combined vertex index exceeds u32"))?;
+                indices.push(combined_index);
+            }
+        }
+
+        if indices.is_empty() {
+            anyhow::bail!("Device mesh has no indexed triangles");
+        }
 
         let index_count = u32::try_from(indices.len())?;
 
@@ -87,13 +102,13 @@ impl State {
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Rectangle positions"),
+            label: Some("RANA-16 positions"),
             contents: bytemuck::cast_slice(&positions),
             usage: wgpu::BufferUsages::VERTEX,
         });
 
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Rectangle Indices"),
+            label: Some("RANA-16 indices"),
             contents: bytemuck::cast_slice(&indices),
             usage: wgpu::BufferUsages::INDEX,
         });
@@ -131,7 +146,7 @@ impl State {
         };
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Solid triangle"),
+            label: Some("RANA-16 mesh pipeline"),
             layout: None,
             vertex,
             fragment: Some(fragment),
