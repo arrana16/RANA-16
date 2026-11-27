@@ -46,7 +46,7 @@ impl State {
             .find(|mesh| mesh.name() == Some("RANA-16 v5"))
             .ok_or_else(|| anyhow::anyhow!("Mesh not found"))?;
 
-        let mut vertices = Vec::<[f32; 7]>::new();
+        let mut vertices = Vec::<[f32; 10]>::new();
         let mut indices = Vec::<u32>::new();
 
         for primitive in mesh.primitives() {
@@ -68,13 +68,27 @@ impl State {
             let primitive_positions = reader
                 .read_positions()
                 .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?;
+            let primitive_normals = reader
+                .read_normals()
+                .ok_or_else(|| anyhow::anyhow!("Primitive has no normals"))?;
+            if primitive_positions.len() != primitive_normals.len() {
+                anyhow::bail!(
+                    "Primitive {} position and normal counts differ",
+                    primitive.index()
+                );
+            }
+
             let primitive_indices = reader
                 .read_indices()
                 .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
                 .into_u32();
 
             let [r, g, b, a] = base_color;
-            vertices.extend(primitive_positions.map(|[x, y, z]| [x, y, z, r, g, b, a]));
+            vertices.extend(
+                primitive_positions
+                    .zip(primitive_normals)
+                    .map(|([x, y, z], [nx, ny, nz])| [x, y, z, r, g, b, a, nx, ny, nz]),
+            );
             for index in primitive_indices {
                 let combined_index = base_vertex
                     .checked_add(index)
@@ -138,10 +152,15 @@ impl State {
                 offset: std::mem::size_of::<[f32; 3]>() as wgpu::BufferAddress,
                 shader_location: 1,
             },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: std::mem::size_of::<[f32; 7]>() as wgpu::BufferAddress,
+                shader_location: 2,
+            },
         ];
 
         let buffer_layouts = [Some(wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<[f32; 7]>() as wgpu::BufferAddress,
+            array_stride: std::mem::size_of::<[f32; 10]>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &attributes,
         })];
