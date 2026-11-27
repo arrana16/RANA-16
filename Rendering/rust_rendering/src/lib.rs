@@ -159,11 +159,16 @@ impl State {
             write_mask: wgpu::ColorWrites::ALL,
         })];
 
+        let encode_srgb = if config.format.is_srgb() { 0.0 } else { 1.0 };
+        let fragment_constants = [("encode_srgb", encode_srgb)];
         let fragment = wgpu::FragmentState {
             module: &shader,
             entry_point: Some("fragment_main"),
             targets: &targets,
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &fragment_constants,
+                ..Default::default()
+            },
         };
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
