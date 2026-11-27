@@ -46,7 +46,7 @@ impl State {
             .find(|mesh| mesh.name() == Some("RANA-16 v5"))
             .ok_or_else(|| anyhow::anyhow!("Mesh not found"))?;
 
-        let mut positions = Vec::<[f32; 3]>::new();
+        let mut vertices = Vec::<[f32; 7]>::new();
         let mut indices = Vec::<u32>::new();
 
         for primitive in mesh.primitives() {
@@ -54,8 +54,17 @@ impl State {
                 anyhow::bail!("Expected a triangle list for each device mesh primitive");
             }
 
+            let material = primitive.material();
+            let base_color = material.pbr_metallic_roughness().base_color_factor();
+            info!(
+                "Primitive {} material {} base RGBA: {:?}",
+                primitive.index(),
+                material.name().unwrap_or("unnamed"),
+                base_color
+            );
+
             let reader = primitive.reader(|_| Some(blob));
-            let base_vertex = u32::try_from(positions.len())?;
+            let base_vertex = u32::try_from(vertices.len())?;
             let primitive_positions = reader
                 .read_positions()
                 .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?;
@@ -64,7 +73,8 @@ impl State {
                 .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
                 .into_u32();
 
-            positions.extend(primitive_positions);
+            let [r, g, b, a] = base_color;
+            vertices.extend(primitive_positions.map(|[x, y, z]| [x, y, z, r, g, b, a]));
             for index in primitive_indices {
                 let combined_index = base_vertex
                     .checked_add(index)
@@ -105,10 +115,11 @@ impl State {
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("RANA-16 positions"),
-            contents: bytemuck::cast_slice(&positions),
+            label: Some("RANA-16 vertices"),
+            contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
+        info!("Vertex buffer size: {} bytes", vertex_buffer.size());
 
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("RANA-16 indices"),
@@ -116,14 +127,21 @@ impl State {
             usage: wgpu::BufferUsages::INDEX,
         });
 
-        let attributes = [wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x3,
-            offset: 0,
-            shader_location: 0,
-        }];
+        let attributes = [
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: 0,
+                shader_location: 0,
+            },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x4,
+                offset: std::mem::size_of::<[f32; 3]>() as wgpu::BufferAddress,
+                shader_location: 1,
+            },
+        ];
 
         let buffer_layouts = [Some(wgpu::VertexBufferLayout {
-            array_stride: 12,
+            array_stride: std::mem::size_of::<[f32; 7]>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &attributes,
         })];
