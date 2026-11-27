@@ -25,6 +25,7 @@ pub struct State {
     pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
+    index_count: u32,
 }
 
 impl State {
@@ -58,7 +59,7 @@ impl State {
             .into_u32()
             .collect();
 
-        log::info!("{:?} {:?}", positions.len(), indices.len());
+        let index_count = u32::try_from(indices.len())?;
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -85,20 +86,12 @@ impl State {
             )
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
 
-        let positions: [[f32; 2]; 4] = [
-            [-0.5, -0.4], // 0: bottom left
-            [0.5, -0.4],  // 1: bottom right
-            [0.5, 0.4],   // 2: top right
-            [-0.5, 0.4],  // 3: top left
-        ];
-
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Rectangle positions"),
             contents: bytemuck::cast_slice(&positions),
             usage: wgpu::BufferUsages::VERTEX,
         });
 
-        let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Rectangle Indices"),
             contents: bytemuck::cast_slice(&indices),
@@ -106,20 +99,20 @@ impl State {
         });
 
         let attributes = [wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x2,
+            format: wgpu::VertexFormat::Float32x3,
             offset: 0,
             shader_location: 0,
         }];
 
         let buffer_layouts = [Some(wgpu::VertexBufferLayout {
-            array_stride: 8,
+            array_stride: 12,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &attributes,
         })];
 
         let vertex = wgpu::VertexState {
             module: &shader,
-            entry_point: Some("place_vertex"),
+            entry_point: Some("project_front"),
             buffers: &buffer_layouts,
             compilation_options: Default::default(),
         };
@@ -162,6 +155,7 @@ impl State {
             pipeline,
             vertex_buffer,
             index_buffer,
+            index_count,
         };
         state.resize(size.width, size.height);
 
@@ -222,8 +216,8 @@ impl State {
             let mut pass = encoder.begin_render_pass(&descriptor);
             pass.set_pipeline(&self.pipeline);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
-            pass.draw_indexed(0..6, 0, 0..1);
+            pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..self.index_count, 0, 0..1);
         }
 
         let commands = encoder.finish();
