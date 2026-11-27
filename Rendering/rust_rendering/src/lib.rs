@@ -15,6 +15,8 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
+const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+
 // This will store the state of our game
 pub struct State {
     window: Arc<Window>,
@@ -155,7 +157,13 @@ impl State {
                 topology: wgpu::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
-            depth_stencil: None,
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
             multisample: Default::default(),
             multiview_mask: None,
             cache: None,
@@ -195,7 +203,7 @@ impl State {
                     depth_or_array_layers: 1,
                 },
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Depth24Plus,
+                format: DEPTH_FORMAT,
                 mip_level_count: 1,
                 sample_count: 1,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -205,11 +213,16 @@ impl State {
             self.depth_view = Some(depth_texture.create_view(&Default::default()));
 
             self.window.request_redraw();
+        } else {
+            self.depth_view = None;
         }
     }
 
     pub fn render(&mut self) {
-        // self.window.request_redraw();
+        let Some(depth_view) = self.depth_view.as_ref() else {
+            return;
+        };
+
         let clear_color = wgpu::Color::GREEN;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
@@ -245,6 +258,14 @@ impl State {
             let descriptor = wgpu::RenderPassDescriptor {
                 label: Some("Clear canvas pass"),
                 color_attachments: &attachments,
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
                 ..Default::default()
             };
 
