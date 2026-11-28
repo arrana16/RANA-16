@@ -8,6 +8,7 @@ use web_time::Instant;
 
 const DRAG_THRESHOLD: f32 = 6.0;
 const MAX_PITCH: f32 = PI / 2.0;
+const FOCUSED_ORBIT_LIMIT: f32 = PI / 6.0;
 const RETURN_DURATION: Duration = Duration::from_millis(200);
 const FOCUS_DURATION: Duration = Duration::from_millis(450);
 
@@ -100,9 +101,20 @@ impl OrbitCamera {
     }
 
     pub(crate) fn orbit(&mut self, delta: Vec2, viewport: Vec2) {
-        self.angles.x = (self.angles.x - delta.x * 2.0 * PI / viewport.x).clamp(-PI, PI);
+        let yaw_limit = if self.focus_target {
+            FOCUSED_ORBIT_LIMIT
+        } else {
+            PI
+        };
+        let pitch_limit = if self.focus_target {
+            FOCUSED_ORBIT_LIMIT
+        } else {
+            MAX_PITCH
+        };
+        self.angles.x =
+            (self.angles.x - delta.x * 2.0 * PI / viewport.x).clamp(-yaw_limit, yaw_limit);
         self.angles.y =
-            (self.angles.y + delta.y * PI / (2.0 * viewport.y)).clamp(-MAX_PITCH, MAX_PITCH);
+            (self.angles.y + delta.y * PI / (2.0 * viewport.y)).clamp(-pitch_limit, pitch_limit);
     }
 
     pub(crate) fn return_to_front(&mut self, now: Instant) {
@@ -216,6 +228,22 @@ mod tests {
         camera.return_to_front(start);
         assert!(!camera.advance(start + RETURN_DURATION));
         assert_eq!(camera.angles, Vec2::ZERO);
+    }
+
+    #[test]
+    fn focused_orbit_is_limited_in_both_directions() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE, -Vec3::ONE, Vec3::ONE);
+        camera.set_focused(true, Instant::now());
+        camera.orbit(Vec2::splat(1000.0), Vec2::splat(100.0));
+        assert_eq!(
+            camera.angles,
+            Vec2::new(-FOCUSED_ORBIT_LIMIT, FOCUSED_ORBIT_LIMIT)
+        );
+        camera.orbit(Vec2::splat(-2000.0), Vec2::splat(100.0));
+        assert_eq!(
+            camera.angles,
+            Vec2::new(FOCUSED_ORBIT_LIMIT, -FOCUSED_ORBIT_LIMIT)
+        );
     }
 
     #[test]
