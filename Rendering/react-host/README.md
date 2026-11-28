@@ -23,3 +23,9 @@ For visual comparisons, append `?inspection=front`, `front-angle`, `side`,
 `http://127.0.0.1:5173/?inspection=rear-angle`). These set the initial camera
 position; normal drag, return, and screen interaction still work. Use the same
 viewport dimensions for before/after screenshots.
+
+To measure browser animation pacing, add `&benchmark=1` to an inspection URL.
+This renders continuously for 12 seconds and reports requestAnimationFrame
+intervals after a two-second warm-up, alongside a renderer submission count
+(rounded to batches of 30). Keep the tab visible. The result is an end-to-end
+browser pacing check, not an isolated GPU-time measurement.

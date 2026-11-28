@@ -78,6 +78,10 @@ pub struct State {
     index_buffer: wgpu::Buffer,
     index_count: u32,
     body_index_count: u32,
+    // Opt-in benchmark renders continuously for a bounded interval.
+    benchmark_end: Option<Instant>,
+    #[cfg(target_arch = "wasm32")]
+    benchmark_frames: u32,
 }
 
 impl State {
@@ -93,12 +97,25 @@ impl State {
             screen_bounds.1,
         );
         #[cfg(target_arch = "wasm32")]
-        if let Some(query) = web_sys::window().and_then(|window| window.location().search().ok()) {
-            if let Some(view) = query.trim_start_matches('?').split('&')
-                .find_map(|parameter| parameter.strip_prefix("inspection=")) {
-                camera.inspection_view(view);
-            }
+        let query = web_sys::window()
+            .and_then(|window| window.location().search().ok())
+            .unwrap_or_default();
+        #[cfg(target_arch = "wasm32")]
+        if let Some(view) = query
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|parameter| parameter.strip_prefix("inspection="))
+        {
+            camera.inspection_view(view);
         }
+        #[cfg(target_arch = "wasm32")]
+        let benchmark_end = query
+            .trim_start_matches('?')
+            .split('&')
+            .any(|p| p == "benchmark=1")
+            .then(|| Instant::now() + std::time::Duration::from_secs(12));
+        #[cfg(not(target_arch = "wasm32"))]
+        let benchmark_end = None;
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -412,6 +429,9 @@ impl State {
             index_buffer,
             index_count,
             body_index_count: mesh.body_index_count,
+            benchmark_end,
+            #[cfg(target_arch = "wasm32")]
+            benchmark_frames: 0,
         };
         info!("Shadow map size: {:?}", state.shadow_view.texture().size());
         state.resize(size.width, size.height);
@@ -702,6 +722,21 @@ impl State {
         let commands = encoder.finish();
         self.queue.submit([commands]);
         self.queue.present(frame);
+        if self.benchmark_end.is_some_and(|end| Instant::now() < end) {
+            #[cfg(target_arch = "wasm32")]
+            {
+                self.benchmark_frames += 1;
+                if self.benchmark_frames % 30 == 0 {
+                    if let Some(canvas) = self.window.canvas() {
+                        let _ = canvas.set_attribute(
+                            "data-rendered-frames",
+                            &self.benchmark_frames.to_string(),
+                        );
+                    }
+                }
+            }
+            self.window.request_redraw();
+        }
     }
 }
 

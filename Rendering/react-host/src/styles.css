@@ -30,3 +30,13 @@ canvas:focus-visible {
   margin: 0;
   text-align: center;
 }
+
+.benchmark-result {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  padding: 0.5rem;
+  background: #fff;
+  color: #222;
+  font: 13px system-ui, sans-serif;
+}
