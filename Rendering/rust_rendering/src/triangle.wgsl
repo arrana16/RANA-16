@@ -92,7 +92,7 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
         }
     }
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && light_position.z >= 0.0 && light_position.z <= 1.0;
-    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
+    return vec4<f32>(0.21, 0.23, 0.26, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
 }
 
 @vertex
@@ -148,6 +148,19 @@ fn studio_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     return radiance / (1.0 + 0.45 * radiance);
 }
 
+// A finite reflector creates broad illumination across a flat satin panel.
+// Intersect the reflected ray with a studio card in world space, so highlights
+// shift with both the viewing angle and the point on the device.
+fn satin_card(position: vec3<f32>, reflection: vec3<f32>, roughness: f32) -> f32 {
+    let facing = reflection.z;
+    let distance = (260.0 - position.z) / max(facing, 0.05);
+    let hit = position.xy + reflection.xy * distance;
+    let local = abs(hit - vec2<f32>(-45.0, 75.0));
+    let edge = max(local.x - 125.0, local.y - 135.0);
+    let softness = 35.0 + 150.0 * roughness;
+    return select(0.0, 1.0 - smoothstep(-softness, softness, edge), facing > 0.05);
+}
+
 fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     // A long rectangular softbox, rather than a painted stripe in camera space.
     let facing = reflection.z;
@@ -194,10 +207,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let fresnel = reflectance + (1.0 - reflectance) * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
     let reflection = reflect(-view, normal);
     let environment = studio_reflection(reflection, roughness);
-    // Offset the broad reflector toward the key to give the satin face a soft falloff.
-    let panel_direction = normalize(vec3<f32>(-0.3, 0.45, 1.0));
-    let frontal_panel = max(dot(reflection, panel_direction), 0.0);
-    let aluminum_fill = 0.48 * frontal_panel * frontal_panel * input.finish.z;
+    let aluminum_fill = 0.65 * satin_card(input.position, reflection, roughness) * input.finish.z;
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
     let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.045 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
