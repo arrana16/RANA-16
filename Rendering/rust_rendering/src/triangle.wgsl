@@ -135,7 +135,10 @@ fn studio_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     let fill = softbox(reflection, vec3<f32>(0.85, 0.15, 0.7), 0.89 - 0.20 * blur, 0.06 + 0.16 * blur);
     let rim = softbox(reflection, vec3<f32>(0.1, 0.9, -0.65), 0.95 - 0.12 * blur, 0.025 + 0.10 * blur);
     let sky = smoothstep(-0.7, 0.8, reflection.y);
-    return 0.24 + 0.16 * sky + 0.44 * key + 0.24 * fill + 0.48 * rim;
+    // Compress overlapping lights smoothly instead of clipping them at display
+    // white. This retains detail on polished bevels facing multiple panels.
+    let radiance = 0.24 + 0.16 * sky + 0.44 * key + 0.24 * fill + 0.48 * rim;
+    return radiance / (1.0 + 0.45 * radiance);
 }
 
 fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
@@ -151,7 +154,14 @@ fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
 
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    let normal = normalize(input.normal);
+    let authored_normal = normalize(input.normal);
+    // Some CAD triangles next to the rear vents contain normals pointing far
+    // away from their face. Fade only those outliers toward the geometric
+    // normal; the gradual transition preserves ordinary rounded surfaces.
+    let face = normalize(cross(dpdx(input.position), dpdy(input.position)));
+    let face_normal = face * select(-1.0, 1.0, dot(face, authored_normal) >= 0.0);
+    let alignment = dot(face_normal, authored_normal);
+    let normal = normalize(mix(face_normal, authored_normal, smoothstep(0.90, 0.98, alignment)));
     let view = view_direction(input.position);
     let diffuse = max(dot(normal, camera.light_direction.xyz), 0.0);
     // Convert the light's clip coordinates to texture coordinates with a top-left origin.

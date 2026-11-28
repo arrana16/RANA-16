@@ -201,6 +201,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn inspection_views_are_stable_and_ignore_unknown_names() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE, -Vec3::ONE, Vec3::ONE);
+        camera.inspection_view("rear-angle");
+        assert_eq!(camera.angles, Vec2::new(2.55, 0.18));
+        camera.inspection_view("unknown");
+        assert_eq!(camera.angles, Vec2::new(2.55, 0.18));
+        camera.inspection_view("front");
+        assert_eq!(camera.angles, Vec2::ZERO);
+    }
+
+    #[test]
     fn centers_and_fits_the_device_throughout_the_orbit() {
         let min = Vec3::new(-60.0, -82.5, -22.0);
         let max = Vec3::new(60.0, 82.5, 3.0);
