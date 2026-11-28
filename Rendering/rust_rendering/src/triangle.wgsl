@@ -134,6 +134,24 @@ fn studio_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     return 0.30 + 0.58 * key_panel + 0.30 * fill_panel + 0.37 * rim_panel;
 }
 
+fn strip_light_reflection(reflection: vec3<f32>) -> f32 {
+    let front = camera.background_plane.xyz;
+    let right = normalize(vec3<f32>(
+        camera.view_projection[0].x,
+        camera.view_projection[1].x,
+        camera.view_projection[2].x,
+    ));
+    let up = cross(front, right);
+    // Project the reflected ray onto a virtual studio plane facing the camera.
+    let facing = dot(reflection, front);
+    let panel = vec2<f32>(dot(reflection, right), dot(reflection, up)) / max(facing, 0.05);
+    let across_strip = dot(panel, vec2<f32>(0.85, 0.52)) - 0.06;
+    let along_strip = dot(panel, vec2<f32>(-0.52, 0.85));
+    let edge = max(abs(across_strip) - 0.027, abs(along_strip) - 0.38);
+    let antialias = clamp(fwidth(edge), 0.003, 0.022);
+    return select(0.0, 1.0 - smoothstep(-antialias, antialias, edge), facing > 0.05);
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let normal = normalize(input.normal);
@@ -168,11 +186,11 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
     let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.15 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
-    let softbox = normalize(mix(camera.background_plane.xyz, camera.light_direction.xyz, 0.36));
-    let gloss_highlight = pow(max(dot(reflection, softbox), 0.0), 36.0);
+    let gloss_highlight = strip_light_reflection(reflection);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
-    let gloss = input.finish.w * (0.11 * gloss_highlight + 0.13 * edge_gloss * environment);
-    return output_color(vec4<f32>(body + reflected + vec3<f32>(gloss), input.color.a));
+    let gloss = input.finish.w * (0.30 * gloss_highlight + 0.13 * edge_gloss * environment);
+    let substrate = body * (1.0 - 0.34 * input.finish.w) + reflected;
+    return output_color(vec4<f32>(substrate + vec3<f32>(gloss), input.color.a));
 }
 
 @vertex

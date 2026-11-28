@@ -5,6 +5,9 @@ use crate::screen::ScreenSurface;
 
 pub(crate) type MeshVertex = [f32; 14];
 
+// The dark glass material also covers the separate indicator windows below the bezel.
+const BEZEL_GLASS_MIN_Y: f32 = -15.0;
+
 pub(crate) struct DeviceMesh {
     pub(crate) vertices: Vec<MeshVertex>,
     pub(crate) indices: Vec<u32>,
@@ -72,6 +75,7 @@ impl DeviceMesh {
                 let position = Vec3::new(x, y, z);
                 min = min.min(position);
                 max = max.max(position);
+                let gloss = if y >= BEZEL_GLASS_MIN_Y { gloss } else { 0.0 };
                 vertices.push([
                     x, y, z, r, g, b, a, nx, ny, nz, metallic, roughness, grain, gloss,
                 ]);
