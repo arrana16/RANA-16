@@ -42,7 +42,8 @@ fn output_color(color: vec4<f32>) -> vec4<f32> {
 
 fn project_from_light(point: vec3<f32>) -> vec3<f32> {
     let toward_light = normalize(camera.light_direction.xyz);
-    let light_right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), toward_light));
+    let reference_up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(toward_light.y) > 0.99);
+    let light_right = normalize(cross(reference_up, toward_light));
     let light_up = cross(toward_light, light_right);
 
     return vec3<f32>(

@@ -123,9 +123,9 @@ impl State {
             }
         };
         let background = wgpu::Color {
-            r: background_channel(242),
-            g: background_channel(240),
-            b: background_channel(234),
+            r: background_channel(230),
+            g: background_channel(228),
+            b: background_channel(222),
             a: 1.0,
         };
 
