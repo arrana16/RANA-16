@@ -659,6 +659,55 @@ impl State {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn update_html_screen(&self, projection: glam::Mat4) {
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        let Some(screen) = document.get_element_by_id("device-html-screen") else {
+            return;
+        };
+        let (min, max) = self.screen.surface.bounds();
+        let origin = projection * glam::Vec4::new(min.x, max.y, min.z, 1.0);
+        let x = projection * glam::Vec4::new((max.x - min.x) / 480.0, 0.0, 0.0, 0.0);
+        let y = projection * glam::Vec4::new(0.0, (min.y - max.y) / 320.0, 0.0, 0.0);
+        let viewport = self.viewport() / self.window.scale_factor() as f32;
+        let project_x = |v: glam::Vec4| viewport.x * 0.5 * (v.x + v.w);
+        let project_y = |v: glam::Vec4| viewport.y * 0.5 * (v.w - v.y);
+        let a = project_x(x);
+        let b = project_y(x);
+        let c = project_x(y);
+        let d = project_y(y);
+        let e = project_x(origin);
+        let f = project_y(origin);
+        // The projected winding changes when the screen faces away from the camera.
+        let winding = (a * origin.w - e * x.w) * (d * origin.w - f * y.w)
+            - (b * origin.w - f * x.w) * (c * origin.w - e * y.w);
+        let visible = origin.w > 0.0 && winding > 0.0;
+        let style = if visible {
+            let w = origin.w;
+            format!(
+                "transform: matrix3d({},{},0,{},{},{},0,{},0,0,1,0,{},{},0,1); pointer-events: {}; visibility: visible",
+                a / w,
+                b / w,
+                x.w / w,
+                c / w,
+                d / w,
+                y.w / w,
+                e / w,
+                f / w,
+                if self.camera.is_focused() {
+                    "auto"
+                } else {
+                    "none"
+                }
+            )
+        } else {
+            "visibility: hidden; pointer-events: none".to_owned()
+        };
+        let _ = screen.set_attribute("style", &style);
+    }
+
     pub fn render(&mut self) {
         let Some(depth_view) = self.depth_view.as_ref() else {
             return;
@@ -682,6 +731,8 @@ impl State {
         }
         let mut camera_uniform = [0.0_f32; 40];
         let view_projection = self.camera.view_projection(self.viewport());
+        #[cfg(target_arch = "wasm32")]
+        self.update_html_screen(view_projection);
         camera_uniform[..16].copy_from_slice(&view_projection.to_cols_array());
         camera_uniform[16..19].copy_from_slice(&self.camera.light_direction().to_array());
         camera_uniform[20..36].copy_from_slice(&view_projection.inverse().to_cols_array());
