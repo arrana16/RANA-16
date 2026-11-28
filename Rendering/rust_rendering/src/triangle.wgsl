@@ -172,6 +172,26 @@ fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     return select(0.0, 1.0 - smoothstep(-softness, softness, edge), facing > 0.05);
 }
 
+// GGX microfacet response for the directional key, shared by metals and
+// dielectrics. The broad studio cards above provide the surrounding fill.
+fn key_specular(normal: vec3<f32>, view: vec3<f32>, light: vec3<f32>, f0: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let n_dot_l = max(dot(normal, light), 0.0);
+    let n_dot_v = max(dot(normal, view), 0.001);
+    let half_sum = view + light;
+    let halfway = half_sum * inverseSqrt(max(dot(half_sum, half_sum), 0.000001));
+    let n_dot_h = max(dot(normal, halfway), 0.0);
+    let v_dot_h = max(dot(view, halfway), 0.0);
+    let alpha = roughness * roughness;
+    let alpha2 = alpha * alpha;
+    let denominator = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
+    let distribution = alpha2 / max(3.14159265 * denominator * denominator, 0.0001);
+    let k = (roughness + 1.0) * (roughness + 1.0) * 0.125;
+    let visibility_v = n_dot_v / (n_dot_v * (1.0 - k) + k);
+    let visibility_l = n_dot_l / (n_dot_l * (1.0 - k) + k);
+    let fresnel = f0 + (1.0 - f0) * pow(1.0 - v_dot_h, 5.0);
+    return fresnel * (distribution * visibility_v * visibility_l / max(4.0 * n_dot_v, 0.001));
+}
+
 @fragment
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let authored_normal = normalize(input.normal);
@@ -214,8 +234,9 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let gloss_highlight = strip_light_reflection(reflection, roughness);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
     let gloss = input.finish.w * (0.20 * gloss_highlight + 0.10 * edge_gloss * environment);
+    let key_highlight = key_specular(normal, view, normalize(camera.light_direction.xyz), reflectance, roughness) * (0.22 * visibility);
     let substrate = body * (1.0 - 0.43 * input.finish.w) + reflected;
-    return output_color(vec4<f32>(substrate + vec3<f32>(gloss), input.color.a));
+    return output_color(vec4<f32>(substrate + key_highlight + vec3<f32>(gloss), input.color.a));
 }
 
 @vertex
