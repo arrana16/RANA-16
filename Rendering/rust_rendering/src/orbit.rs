@@ -40,6 +40,13 @@ impl OrbitCamera {
         };
     }
 
+    // One bounded turn for inspecting reflection movement and transition seams.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn inspection_turn(&mut self, progress: f32) {
+        let progress = progress.clamp(0.0, 1.0);
+        self.angles = Vec2::new(2.0 * PI * progress, 0.15 * (PI * progress).sin());
+    }
+
     pub(crate) fn background_plane(&self) -> [f32; 4] {
         let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
         let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
@@ -199,6 +206,17 @@ impl OrbitDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspection_turn_makes_a_bounded_full_rotation() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE, -Vec3::ONE, Vec3::ONE);
+        camera.inspection_turn(0.5);
+        assert!((camera.angles.x - PI).abs() < 1e-6);
+        assert!((camera.angles.y - 0.15).abs() < 1e-6);
+        camera.inspection_turn(2.0);
+        assert!((camera.angles.x - 2.0 * PI).abs() < 1e-6);
+        assert!(camera.angles.y.abs() < 1e-6);
+    }
 
     #[test]
     fn studio_light_does_not_follow_the_camera() {

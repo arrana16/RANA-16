@@ -81,6 +81,8 @@ pub struct State {
     // Opt-in benchmark renders continuously for a bounded interval.
     benchmark_end: Option<Instant>,
     #[cfg(target_arch = "wasm32")]
+    inspection_turn_start: Option<Instant>,
+    #[cfg(target_arch = "wasm32")]
     benchmark_frames: u32,
 }
 
@@ -116,6 +118,12 @@ impl State {
             .then(|| Instant::now() + std::time::Duration::from_secs(12));
         #[cfg(not(target_arch = "wasm32"))]
         let benchmark_end = None;
+
+        #[cfg(target_arch = "wasm32")]
+        let inspection_turn = query
+            .trim_start_matches('?')
+            .split('&')
+            .any(|p| p == "inspection=orbit");
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -431,6 +439,8 @@ impl State {
             body_index_count: mesh.body_index_count,
             benchmark_end,
             #[cfg(target_arch = "wasm32")]
+            inspection_turn_start: inspection_turn.then(Instant::now),
+            #[cfg(target_arch = "wasm32")]
             benchmark_frames: 0,
         };
         info!("Shadow map size: {:?}", state.shadow_view.texture().size());
@@ -513,6 +523,10 @@ impl State {
             return;
         }
 
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.inspection_turn_start = None;
+        }
         self.camera.interrupt_return();
         self.screen_key = None;
         let started_on_screen = self.hits_screen(position);
@@ -625,6 +639,16 @@ impl State {
 
         if self.camera.advance(Instant::now()) {
             self.window.request_redraw();
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(start) = self.inspection_turn_start {
+            let progress = Instant::now().duration_since(start).as_secs_f32() / 12.0;
+            self.camera.inspection_turn(progress);
+            if progress < 1.0 {
+                self.window.request_redraw();
+            } else {
+                self.inspection_turn_start = None;
+            }
         }
         let mut camera_uniform = [0.0_f32; 40];
         let view_projection = self.camera.view_projection(self.viewport());

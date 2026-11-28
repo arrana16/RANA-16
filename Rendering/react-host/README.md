@@ -29,3 +29,6 @@ This renders continuously for 12 seconds and reports requestAnimationFrame
 intervals after a two-second warm-up, alongside a renderer submission count
 (rounded to batches of 30). Keep the tab visible. The result is an end-to-end
 browser pacing check, not an isolated GPU-time measurement.
+
+For a continuous motion check, use `?inspection=orbit`. The device makes one
+12-second turn and stops; dragging interrupts the inspection turn.
