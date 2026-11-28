@@ -7,7 +7,7 @@ use glam::{
 use web_time::Instant;
 
 const DRAG_THRESHOLD: f32 = 6.0;
-const MAX_PITCH: f32 = PI / 6.0;
+const MAX_PITCH: f32 = PI / 2.0;
 const RETURN_DURATION: Duration = Duration::from_millis(200);
 
 pub(crate) struct OrbitCamera {
@@ -41,7 +41,8 @@ impl OrbitCamera {
         let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
         let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
         let direction = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
-        let view = look_at_mat4(self.target + direction * distance, self.target, Vec3::Y);
+        let up = Vec3::new(-sin_yaw * sin_pitch, cos_pitch, -cos_yaw * sin_pitch);
+        let view = look_at_mat4(self.target + direction * distance, self.target, up);
         let projection = perspective(
             2.0 * half_vertical_fov,
             aspect,
@@ -58,7 +59,7 @@ impl OrbitCamera {
     pub(crate) fn orbit(&mut self, delta: Vec2, viewport: Vec2) {
         self.angles.x = (self.angles.x - delta.x * 2.0 * PI / viewport.x).clamp(-PI, PI);
         self.angles.y =
-            (self.angles.y + delta.y * 3.0 * MAX_PITCH / viewport.y).clamp(-MAX_PITCH, MAX_PITCH);
+            (self.angles.y + delta.y * PI / (2.0 * viewport.y)).clamp(-MAX_PITCH, MAX_PITCH);
     }
 
     pub(crate) fn return_to_front(&mut self, now: Instant) {
