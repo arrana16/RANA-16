@@ -72,7 +72,7 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
     // When the camera is on the unlit side, the cast shadow falls toward the
     // camera, not onto the virtual backdrop behind the device.
     let incidence = dot(camera.background_plane.xyz, camera.light_direction.xyz);
-    if incidence <= 0.05 {
+    if incidence <= 0.70 {
         return vec4<f32>(0.0);
     }
     // A camera-facing backdrop is an approximation. At grazing incidence its
