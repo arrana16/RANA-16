@@ -27,7 +27,8 @@ use wasm_bindgen::prelude::*;
 use winit::platform::web::{EventLoopExtWebSys, WindowExtWebSys};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
-const SHADOW_MAP_SIZE: u32 = 1024;
+const SHADOW_MAP_SIZE: u32 = 2048;
+const SAMPLE_COUNT: u32 = 4;
 
 fn surface_size(window: &Window) -> PhysicalSize<u32> {
     #[cfg(target_arch = "wasm32")]
@@ -59,6 +60,7 @@ pub struct State {
     config: wgpu::SurfaceConfiguration,
     background: wgpu::Color,
     depth_view: Option<wgpu::TextureView>,
+    multisample_view: Option<wgpu::TextureView>,
     shadow_view: wgpu::TextureView,
     shadow_pipeline: wgpu::RenderPipeline,
     shadow_bind_group: wgpu::BindGroup,
@@ -250,7 +252,10 @@ impl State {
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
-            multisample: Default::default(),
+            multisample: wgpu::MultisampleState {
+                count: SAMPLE_COUNT,
+                ..Default::default()
+            },
             multiview_mask: None,
             cache: None,
         });
@@ -275,6 +280,8 @@ impl State {
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("RANA-16 shadow comparison sampler"),
             compare: Some(wgpu::CompareFunction::LessEqual),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
         let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -333,6 +340,7 @@ impl State {
             config,
             background,
             depth_view: None,
+            multisample_view: None,
             shadow_view,
             shadow_pipeline,
             shadow_bind_group,
@@ -381,16 +389,32 @@ impl State {
                 dimension: wgpu::TextureDimension::D2,
                 format: DEPTH_FORMAT,
                 mip_level_count: 1,
-                sample_count: 1,
+                sample_count: SAMPLE_COUNT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             });
             info!("Depth texture size: {:?}", depth_texture.size());
             self.depth_view = Some(depth_texture.create_view(&Default::default()));
+            let color_texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Multisampled frame color"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: SAMPLE_COUNT,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.config.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            self.multisample_view = Some(color_texture.create_view(&Default::default()));
 
             self.window.request_redraw();
         } else {
             self.depth_view = None;
+            self.multisample_view = None;
         }
     }
 
@@ -496,6 +520,9 @@ impl State {
         let Some(depth_view) = self.depth_view.as_ref() else {
             return;
         };
+        let Some(multisample_view) = self.multisample_view.as_ref() else {
+            return;
+        };
 
         if self.camera.advance(Instant::now()) {
             self.window.request_redraw();
@@ -551,12 +578,12 @@ impl State {
         }
 
         let color_attachment = wgpu::RenderPassColorAttachment {
-            view: &view,
+            view: multisample_view,
             depth_slice: None,
-            resolve_target: None,
+            resolve_target: Some(&view),
             ops: wgpu::Operations {
                 load: wgpu::LoadOp::Clear(self.background),
-                store: wgpu::StoreOp::Store,
+                store: wgpu::StoreOp::Discard,
             },
         };
 

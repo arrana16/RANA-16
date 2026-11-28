@@ -1,7 +1,7 @@
 use glam::{Mat4, Vec2, Vec3};
 use wgpu::util::DeviceExt;
 
-use crate::DEPTH_FORMAT;
+use crate::{DEPTH_FORMAT, SAMPLE_COUNT};
 
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 320;
@@ -245,7 +245,10 @@ impl DeviceScreen {
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
-            multisample: Default::default(),
+            multisample: wgpu::MultisampleState {
+                count: SAMPLE_COUNT,
+                ..Default::default()
+            },
             multiview_mask: None,
             cache: None,
         });
