@@ -188,8 +188,8 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
     let gloss_highlight = strip_light_reflection(reflection);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
-    let gloss = input.finish.w * (0.30 * gloss_highlight + 0.13 * edge_gloss * environment);
-    let substrate = body * (1.0 - 0.34 * input.finish.w) + reflected;
+    let gloss = input.finish.w * (0.20 * gloss_highlight + 0.10 * edge_gloss * environment);
+    let substrate = body * (1.0 - 0.43 * input.finish.w) + reflected;
     return output_color(vec4<f32>(substrate + vec3<f32>(gloss), input.color.a));
 }
 
