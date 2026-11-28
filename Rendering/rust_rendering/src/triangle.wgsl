@@ -75,7 +75,10 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
     if incidence <= 0.05 {
         return vec4<f32>(0.0);
     }
-    let backdrop_shadow_fade = smoothstep(0.18, 0.45, incidence);
+    // A camera-facing backdrop is an approximation. At grazing incidence its
+    // projected shadow becomes arbitrarily large, so fade it before it can
+    // sweep across the shot. Direct shadows on the device remain unaffected.
+    let backdrop_shadow_fade = smoothstep(0.70, 0.90, incidence);
     let near_h = camera.inverse_view_projection * vec4<f32>(input.clip, 0.0, 1.0);
     let far_h = camera.inverse_view_projection * vec4<f32>(input.clip, 1.0, 1.0);
     let near = near_h.xyz / near_h.w;
