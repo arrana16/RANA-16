@@ -65,6 +65,7 @@ pub struct State {
     shadow_pipeline: wgpu::RenderPipeline,
     shadow_bind_group: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
+    background_pipeline: wgpu::RenderPipeline,
     camera: OrbitCamera,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
@@ -191,14 +192,14 @@ impl State {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(80),
+                    min_binding_size: wgpu::BufferSize::new(160),
                 },
                 count: None,
             }],
         });
         let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Camera view projection"),
-            size: 80,
+            size: 160,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -249,6 +250,40 @@ impl State {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: SAMPLE_COUNT,
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        });
+        let background_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("Background shadow pipeline"),
+            layout: Some(&mesh_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("background_vertex"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("background_fragment"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: config.format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::Always),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
@@ -345,6 +380,7 @@ impl State {
             shadow_pipeline,
             shadow_bind_group,
             pipeline,
+            background_pipeline,
             camera,
             camera_buffer,
             camera_bind_group,
@@ -527,10 +563,12 @@ impl State {
         if self.camera.advance(Instant::now()) {
             self.window.request_redraw();
         }
-        let mut camera_uniform = [0.0_f32; 20];
-        camera_uniform[..16]
-            .copy_from_slice(&self.camera.view_projection(self.viewport()).to_cols_array());
+        let mut camera_uniform = [0.0_f32; 40];
+        let view_projection = self.camera.view_projection(self.viewport());
+        camera_uniform[..16].copy_from_slice(&view_projection.to_cols_array());
         camera_uniform[16..19].copy_from_slice(&self.camera.light_direction().to_array());
+        camera_uniform[20..36].copy_from_slice(&view_projection.inverse().to_cols_array());
+        camera_uniform[36..40].copy_from_slice(&self.camera.background_plane());
         self.queue.write_buffer(
             &self.camera_buffer,
             0,
@@ -605,6 +643,10 @@ impl State {
             };
 
             let mut pass = encoder.begin_render_pass(&descriptor);
+            pass.set_pipeline(&self.background_pipeline);
+            pass.set_bind_group(0, &self.camera_bind_group, &[]);
+            pass.set_bind_group(1, &self.shadow_bind_group, &[]);
+            pass.draw(0..3, 0..1);
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
             pass.set_bind_group(1, &self.shadow_bind_group, &[]);

@@ -1,8 +1,10 @@
-const LIGHT_HALF_EXTENT: f32 = 110.0;
+const LIGHT_HALF_EXTENT: f32 = 240.0;
 
 struct Camera {
     view_projection: mat4x4<f32>,
     light_direction: vec4<f32>,
+    inverse_view_projection: mat4x4<f32>,
+    background_plane: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var shadow_map: texture_depth_2d;
@@ -48,6 +50,39 @@ fn project_from_light(point: vec3<f32>) -> vec3<f32> {
         dot(point, light_up) / LIGHT_HALF_EXTENT,
         0.5 - dot(point, toward_light) / (2.0 * LIGHT_HALF_EXTENT),
     );
+}
+
+struct BackgroundOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) clip: vec2<f32>,
+}
+
+@vertex
+fn background_vertex(@builtin(vertex_index) index: u32) -> BackgroundOutput {
+    var positions = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+    let clip = positions[index];
+    return BackgroundOutput(vec4<f32>(clip, 1.0, 1.0), clip);
+}
+
+@fragment
+fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
+    let near_h = camera.inverse_view_projection * vec4<f32>(input.clip, 0.0, 1.0);
+    let far_h = camera.inverse_view_projection * vec4<f32>(input.clip, 1.0, 1.0);
+    let near = near_h.xyz / near_h.w;
+    let far = far_h.xyz / far_h.w;
+    let direction = normalize(far - near);
+    let distance = (camera.background_plane.w - dot(camera.background_plane.xyz, near)) / dot(camera.background_plane.xyz, direction);
+    let light_position = project_from_light(near + direction * distance);
+    let uv = vec2<f32>(0.5 + 0.5 * light_position.x, 0.5 - 0.5 * light_position.y);
+    let texel = 1.0 / vec2<f32>(textureDimensions(shadow_map));
+    var visibility = 0.0;
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            visibility += textureSampleCompare(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel * 2.0, light_position.z - 0.0002);
+        }
+    }
+    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && light_position.z >= 0.0 && light_position.z <= 1.0;
+    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.28, inside));
 }
 
 @vertex

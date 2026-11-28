@@ -13,11 +13,21 @@ const RETURN_DURATION: Duration = Duration::from_millis(200);
 pub(crate) struct OrbitCamera {
     target: Vec3,
     radius: f32,
+    half_extents: Vec3,
     angles: Vec2,
     returning: Option<(Vec2, Instant)>,
 }
 
 impl OrbitCamera {
+    pub(crate) fn background_plane(&self) -> [f32; 4] {
+        let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
+        let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
+        let normal = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
+        let distance = normal.abs().dot(self.half_extents) + 5.0;
+        let point = self.target - normal * distance;
+        [normal.x, normal.y, normal.z, normal.dot(point)]
+    }
+
     pub(crate) fn light_direction(&self) -> Vec3 {
         let rotation = glam::Quat::from_rotation_y(self.angles.x)
             * glam::Quat::from_rotation_x(-self.angles.y);
@@ -27,6 +37,7 @@ impl OrbitCamera {
         Self {
             target: (min + max) * 0.5,
             radius: (max - min).length() * 0.5,
+            half_extents: (max - min) * 0.5,
             angles: Vec2::ZERO,
             returning: None,
         }
