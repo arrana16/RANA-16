@@ -197,6 +197,15 @@ fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     return select(0.0, 1.0 - smoothstep(-softness, softness, edge), facing > 0.05);
 }
 
+// The display and bezel sit under the same glass: use the same world-space
+// sources for both, with a subtler response over the emissive screen content.
+fn glass_studio(position: vec3<f32>, reflection: vec3<f32>, roughness: f32) -> f32 {
+    let strip = strip_light_reflection(reflection, roughness);
+    let broad = satin_card(position, reflection, 0.4);
+    let side = wraparound_cards(position, reflection, 0.4);
+    return 0.20 * strip + 0.025 * broad + 0.018 * side;
+}
+
 // GGX microfacet response for the directional key, shared by metals and
 // dielectrics. The broad studio cards above provide the surrounding fill.
 fn key_specular(normal: vec3<f32>, view: vec3<f32>, light: vec3<f32>, f0: vec3<f32>, roughness: f32) -> vec3<f32> {
@@ -262,9 +271,8 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
     let reflected = fresnel * reflected_light * (0.90 + 0.10 * visibility) * (1.0 + 0.045 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
-    let gloss_highlight = strip_light_reflection(reflection, roughness);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
-    let gloss = input.finish.w * (0.20 * gloss_highlight + 0.10 * edge_gloss * environment);
+    let gloss = input.finish.w * (glass_studio(input.position, reflection, roughness) + 0.10 * edge_gloss * environment);
     let key_highlight = key_specular(normal, view, normalize(camera.light_direction.xyz), reflectance, roughness) * (0.22 * visibility);
     let substrate = body * (1.0 - 0.43 * input.finish.w) + reflected;
     return output_color(vec4<f32>(substrate + key_highlight + vec3<f32>(gloss), input.color.a));
@@ -298,7 +306,9 @@ fn screen_fragment(input: ScreenOutput) -> @location(0) vec4<f32> {
     let normal = vec3<f32>(0.0, 0.0, 1.0);
     let view = view_direction(input.position);
     let grazing = pow(1.0 - max(dot(normal, view), 0.0), 3.0);
-    let reflection = studio_reflection(reflect(-view, normal), 0.19) * (0.006 + 0.045 * grazing);
+    let reflected_ray = reflect(-view, normal);
+    let reflection = studio_reflection(reflected_ray, 0.10) * (0.006 + 0.045 * grazing)
+        + 0.65 * glass_studio(input.position, reflected_ray, 0.10);
     return output_color(vec4<f32>(screen.rgb + reflection, screen.a));
 }
 
