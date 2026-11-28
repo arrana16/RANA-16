@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DevicePage from "./DevicePage";
 
 export default function RendererCanvas() {
   const [failed, setFailed] = useState(false);
@@ -30,13 +31,14 @@ export default function RendererCanvas() {
     <>
       <canvas
         id="canvas"
-        aria-label="RANA-16 device. Drag to orbit. Click the screen to zoom in and press Escape to zoom out. Press Enter or Space to toggle the screen button."
+        aria-label="RANA-16 device. Drag to orbit. Click the screen to zoom in and interact with the website. Press Escape to zoom out."
         tabIndex={0}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onKeyDown={(event) => {
           if (event.key === " " || event.key === "Enter") event.preventDefault();
         }}
       />
+      <DevicePage />
       {failed && <p className="renderer-error" role="alert">The RANA-16 renderer could not start.</p>}
     </>
   );
