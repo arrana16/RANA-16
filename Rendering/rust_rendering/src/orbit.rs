@@ -9,6 +9,7 @@ use web_time::Instant;
 const DRAG_THRESHOLD: f32 = 6.0;
 const MAX_PITCH: f32 = PI / 2.0;
 const RETURN_DURATION: Duration = Duration::from_millis(200);
+const FOCUS_DURATION: Duration = Duration::from_millis(450);
 
 pub(crate) struct OrbitCamera {
     target: Vec3,
@@ -61,8 +62,15 @@ impl OrbitCamera {
         let full_distance = 1.1 * self.radius / limiting_half_fov.sin();
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
             .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * 0.75));
-        let distance = full_distance + (screen_distance - full_distance) * self.focus;
-        let target = self.target.lerp(self.screen_center, self.focus);
+        // Perspective scale is proportional to inverse distance. Interpolating
+        // that scale avoids a late acceleration as the camera nears the screen.
+        let full_screen_distance = full_distance + self.target.z - self.screen_center.z;
+        let apparent_distance =
+            1.0 / ((1.0 - self.focus) / full_screen_distance + self.focus / screen_distance);
+        let target = self.screen_center
+            + (self.target - self.screen_center)
+                * ((1.0 - self.focus) * apparent_distance / full_screen_distance);
+        let distance = apparent_distance - target.z + self.screen_center.z;
         let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
         let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
         let direction = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
@@ -106,12 +114,9 @@ impl OrbitCamera {
     pub(crate) fn advance(&mut self, now: Instant) -> bool {
         let mut animating = false;
         if let Some((from, start)) = self.focus_animation {
-            let progress = (now.duration_since(start).as_secs_f32() / 0.3).min(1.0);
-            let eased = if self.focus_target {
-                1.0 - (1.0 - progress).powi(5)
-            } else {
-                1.0 - (1.0 - progress).powi(3)
-            };
+            let progress =
+                (now.duration_since(start).as_secs_f32() / FOCUS_DURATION.as_secs_f32()).min(1.0);
+            let eased = 1.0 - (1.0 - progress).powi(3);
             self.focus = from + (f32::from(self.focus_target) - from) * eased;
             if progress >= 1.0 {
                 self.focus_animation = None;
