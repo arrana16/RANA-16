@@ -10,7 +10,7 @@ use web_time::Instant;
 use wgpu::util::DeviceExt;
 use winit::{
     application::ApplicationHandler,
-    dpi::PhysicalPosition,
+    dpi::{PhysicalPosition, PhysicalSize},
     event::*,
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
@@ -24,10 +24,20 @@ use screen::DeviceScreen;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
-use winit::platform::web::EventLoopExtWebSys;
+use winit::platform::web::{EventLoopExtWebSys, WindowExtWebSys};
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 const SHADOW_MAP_SIZE: u32 = 1024;
+
+fn surface_size(window: &Window) -> PhysicalSize<u32> {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(canvas) = window.canvas() {
+        // Match the scale factor winit applies to pointer input on the web.
+        return winit::dpi::LogicalSize::new(canvas.client_width(), canvas.client_height())
+            .to_physical(window.scale_factor());
+    }
+    window.inner_size()
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PointerId {
@@ -47,6 +57,7 @@ pub struct State {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    background: wgpu::Color,
     depth_view: Option<wgpu::TextureView>,
     shadow_view: wgpu::TextureView,
     shadow_pipeline: wgpu::RenderPipeline,
@@ -88,13 +99,25 @@ impl State {
             label: Some("RANA-16 device shader"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
+        let size = surface_size(&window);
         let config = surface
-            .get_default_config(
-                &adapter,
-                window.inner_size().width,
-                window.inner_size().height,
-            )
+            .get_default_config(&adapter, size.width, size.height)
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
+        // Match the host's off-white background on both linear and sRGB surfaces.
+        let background_channel = |value: u8| {
+            let srgb = f64::from(value) / 255.0;
+            if config.format.is_srgb() {
+                ((srgb + 0.055) / 1.055).powf(2.4)
+            } else {
+                srgb
+            }
+        };
+        let background = wgpu::Color {
+            r: background_channel(247),
+            g: background_channel(245),
+            b: background_channel(239),
+            a: 1.0,
+        };
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("RANA-16 vertices"),
@@ -295,13 +318,14 @@ impl State {
             cache: None,
         });
 
-        let size = window.inner_size();
+        let size = surface_size(&window);
         let mut state = Self {
             window,
             surface,
             device,
             queue,
             config,
+            background,
             depth_view: None,
             shadow_view,
             shadow_pipeline,
@@ -327,7 +351,11 @@ impl State {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        if width != self.config.width || height != self.config.height {
+        if width == self.config.width && height == self.config.height {
+            if self.depth_view.is_some() {
+                return;
+            }
+        } else {
             self.cancel_pointer();
             self.cursor = None;
         }
@@ -358,6 +386,11 @@ impl State {
         } else {
             self.depth_view = None;
         }
+    }
+
+    fn resize_surface(&mut self) {
+        let size = surface_size(&self.window);
+        self.resize(size.width, size.height);
     }
 
     fn viewport(&self) -> Vec2 {
@@ -468,7 +501,6 @@ impl State {
             bytemuck::cast_slice(&view_projection),
         );
 
-        let clear_color = wgpu::Color::GREEN;
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
@@ -513,7 +545,7 @@ impl State {
             depth_slice: None,
             resolve_target: None,
             ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(clear_color),
+                load: wgpu::LoadOp::Clear(self.background),
                 store: wgpu::StoreOp::Store,
             },
         };
@@ -587,6 +619,7 @@ impl ApplicationHandler<State> for App {
             let html_canvas_element = canvas.unchecked_into();
             window_attributes = window_attributes
                 .with_canvas(Some(html_canvas_element))
+                .with_active(false)
                 .with_prevent_default(false);
         }
 
@@ -623,11 +656,8 @@ impl ApplicationHandler<State> for App {
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut event: State) {
         #[cfg(target_arch = "wasm32")]
         {
+            event.resize_surface();
             event.window.request_redraw();
-            event.resize(
-                event.window.inner_size().width,
-                event.window.inner_size().height,
-            );
         }
         self.state = Some(event);
     }
@@ -645,7 +675,9 @@ impl ApplicationHandler<State> for App {
 
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => state.resize(size.width, size.height),
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                state.resize_surface();
+            }
             WindowEvent::RedrawRequested => {
                 state.render();
             }

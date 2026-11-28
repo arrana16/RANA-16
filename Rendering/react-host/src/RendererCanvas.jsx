@@ -1,23 +1,20 @@
 import { useEffect, useState } from "react";
 
 export default function RendererCanvas() {
-  const [status, setStatus] = useState("Loading Rust renderer…");
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
 
     async function startRenderer() {
       try {
-        // `wasm-pack --target web` generates this module. Initializing it after
-        // mount ensures winit can find the canvas in the document.
         const wasm = await import("../pkg/rust_renderer.js");
         await wasm.default();
         if (!active) return;
         wasm.start();
-        setStatus("Drag to orbit. Tap the screen button, or focus the device and press Enter or Space.");
       } catch (error) {
         console.error("Unable to start the Rust renderer", error);
-        if (active) setStatus("Unable to start the renderer — see the browser console.");
+        if (active) setFailed(true);
       }
     }
 
@@ -30,18 +27,17 @@ export default function RendererCanvas() {
   }, []);
 
   return (
-    <section className="renderer" aria-label="Rust renderer">
+    <>
       <canvas
         id="canvas"
-        aria-label="Interactive RANA-16 device"
-        aria-describedby="renderer-status"
+        aria-label="RANA-16 device. Drag to orbit. Press Enter or Space to toggle the screen button."
         tabIndex={0}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onKeyDown={(event) => {
           if (event.key === " " || event.key === "Enter") event.preventDefault();
         }}
       />
-      <p id="renderer-status" role="status">{status}</p>
-    </section>
+      {failed && <p className="renderer-error" role="alert">The RANA-16 renderer could not start.</p>}
+    </>
   );
 }
