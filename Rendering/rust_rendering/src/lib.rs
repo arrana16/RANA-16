@@ -505,9 +505,7 @@ impl State {
         if let Some(delta) = gesture.drag.moved_to(logical_position) {
             self.screen.set_pressed(false);
             let logical_viewport = self.viewport() / self.window.scale_factor() as f32;
-            if !self.camera.is_focused() {
-                self.camera.orbit(delta, logical_viewport);
-            }
+            self.camera.orbit(delta, logical_viewport);
             self.window.request_redraw();
         } else if gesture.started_on_button {
             self.show_screen_pressed(self.hits_screen_button(position));
