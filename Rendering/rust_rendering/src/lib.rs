@@ -50,6 +50,7 @@ struct PointerGesture {
     id: PointerId,
     drag: OrbitDrag,
     started_on_button: bool,
+    started_on_screen: bool,
 }
 
 pub struct State {
@@ -83,7 +84,13 @@ impl State {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
         let mesh = DeviceMesh::load()?;
         let index_count = u32::try_from(mesh.indices.len())?;
-        let camera = OrbitCamera::new(mesh.bounds.0, mesh.bounds.1);
+        let screen_bounds = mesh.screen.bounds();
+        let camera = OrbitCamera::new(
+            mesh.bounds.0,
+            mesh.bounds.1,
+            screen_bounds.0,
+            screen_bounds.1,
+        );
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -475,11 +482,13 @@ impl State {
 
         self.camera.interrupt_return();
         self.screen_key = None;
-        let started_on_button = self.hits_screen_button(position);
+        let started_on_screen = self.hits_screen(position);
+        let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
         self.pointer = Some(PointerGesture {
             id: pointer,
             drag: OrbitDrag::new(self.logical_position(position)),
             started_on_button,
+            started_on_screen,
         });
         self.show_screen_pressed(started_on_button);
     }
@@ -496,7 +505,9 @@ impl State {
         if let Some(delta) = gesture.drag.moved_to(logical_position) {
             self.screen.set_pressed(false);
             let logical_viewport = self.viewport() / self.window.scale_factor() as f32;
-            self.camera.orbit(delta, logical_viewport);
+            if !self.camera.is_focused() {
+                self.camera.orbit(delta, logical_viewport);
+            }
             self.window.request_redraw();
         } else if gesture.started_on_button {
             self.show_screen_pressed(self.hits_screen_button(position));
@@ -506,10 +517,19 @@ impl State {
     fn end_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
         if self.has_pointer(pointer) {
             self.move_pointer(pointer, position);
+            let zoom = self.pointer.as_ref().is_some_and(|gesture| {
+                !self.camera.is_focused()
+                    && gesture.started_on_screen
+                    && !gesture.drag.has_dragged()
+            }) && self.hits_screen(position);
             if self.screen.is_pressed() {
                 self.screen.activate();
             }
             self.cancel_pointer();
+            if zoom {
+                self.camera.set_focused(true, Instant::now());
+                self.window.request_redraw();
+            }
         }
     }
 
@@ -533,6 +553,18 @@ impl State {
         self.screen
             .surface
             .hits_button(self.camera.view_projection(viewport), position, viewport)
+    }
+
+    fn hits_screen(&self, position: PhysicalPosition<f64>) -> bool {
+        let viewport = self.viewport();
+        self.screen
+            .surface
+            .hit_uv(
+                self.camera.view_projection(viewport),
+                Vec2::new(position.x as f32, position.y as f32),
+                viewport,
+            )
+            .is_some()
     }
 
     fn show_screen_pressed(&mut self, pressed: bool) {
@@ -811,7 +843,13 @@ impl ApplicationHandler<State> for App {
                     },
                 ..
             } => match (code, key_state.is_pressed()) {
-                (KeyCode::Escape, true) => event_loop.exit(),
+                (KeyCode::Escape, true) => {
+                    state.cancel_pointer();
+                    state.screen_key = None;
+                    state.show_screen_pressed(false);
+                    state.camera.set_focused(false, Instant::now());
+                    state.window.request_redraw();
+                }
                 (KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space, pressed) => {
                     state.screen_keyboard_input(code, pressed, repeat);
                 }

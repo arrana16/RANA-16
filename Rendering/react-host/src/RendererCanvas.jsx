@@ -30,7 +30,7 @@ export default function RendererCanvas() {
     <>
       <canvas
         id="canvas"
-        aria-label="RANA-16 device. Drag to orbit. Press Enter or Space to toggle the screen button."
+        aria-label="RANA-16 device. Drag to orbit. Click the screen to zoom in and press Escape to zoom out. Press Enter or Space to toggle the screen button."
         tabIndex={0}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onKeyDown={(event) => {

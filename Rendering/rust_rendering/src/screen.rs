@@ -20,6 +20,9 @@ pub(crate) struct ScreenSurface {
 }
 
 impl ScreenSurface {
+    pub(crate) fn bounds(&self) -> (Vec3, Vec3) {
+        (self.min, self.max)
+    }
     pub(crate) fn from_mesh(
         vertices: &[[f32; 10]],
         screen_indices: &[u32],
@@ -79,8 +82,18 @@ impl ScreenSurface {
         position: Vec2,
         viewport: Vec2,
     ) -> bool {
+        self.hit_uv(view_projection, position, viewport)
+            .is_some_and(|uv| uv.cmpge(BUTTON_MIN).all() && uv.cmple(BUTTON_MAX).all())
+    }
+
+    pub(crate) fn hit_uv(
+        &self,
+        view_projection: Mat4,
+        position: Vec2,
+        viewport: Vec2,
+    ) -> Option<Vec2> {
         if position.cmplt(Vec2::ZERO).any() || position.cmpge(viewport).any() {
-            return false;
+            return None;
         }
         let ndc = position / viewport * Vec2::new(2.0, -2.0) + Vec2::new(-1.0, 1.0);
         let inverse = view_projection.inverse();
@@ -88,22 +101,25 @@ impl ScreenSurface {
         let far = inverse.project_point3(ndc.extend(1.0));
         let direction = (far - near).normalize();
         if direction.z >= 0.0 {
-            return false;
+            return None;
         }
         let distance = (self.min.z - near.z) / direction.z;
         if !(0.0..=(far - near).length()).contains(&distance) {
-            return false;
+            return None;
         }
         let point = (near + direction * distance).truncate();
         let uv = (point - self.min.truncate()) / (self.max - self.min).truncate();
         let uv = Vec2::new(uv.x, 1.0 - uv.y);
-        if uv.cmplt(BUTTON_MIN).any() || uv.cmpgt(BUTTON_MAX).any() {
-            return false;
+        if uv.cmplt(Vec2::ZERO).any() || uv.cmpgt(Vec2::ONE).any() {
+            return None;
         }
 
-        !self.occluders.iter().any(|&triangle| {
+        if self.occluders.iter().any(|&triangle| {
             ray_distance(near, direction, triangle).is_some_and(|hit| hit <= distance + 1e-4)
-        })
+        }) {
+            return None;
+        }
+        Some(uv)
     }
 }
 
@@ -437,7 +453,12 @@ mod tests {
         assert_eq!(mesh.screen.max, Vec3::new(45.0, 67.5, 0.0));
         let button = (mesh.screen.min + mesh.screen.max) * 0.5;
         let viewport = Vec2::new(800.0, 540.0);
-        let mut camera = OrbitCamera::new(mesh.bounds.0, mesh.bounds.1);
+        let mut camera = OrbitCamera::new(
+            mesh.bounds.0,
+            mesh.bounds.1,
+            mesh.screen.min,
+            mesh.screen.max,
+        );
         camera.orbit(Vec2::new(-viewport.x / 8.0, 60.0), viewport);
         let angled = camera.view_projection(viewport);
         let button_pixel = to_pixel(button, angled, viewport);
