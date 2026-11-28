@@ -107,7 +107,11 @@ impl OrbitCamera {
         let mut animating = false;
         if let Some((from, start)) = self.focus_animation {
             let progress = (now.duration_since(start).as_secs_f32() / 0.3).min(1.0);
-            let eased = 1.0 - (1.0 - progress).powi(3);
+            let eased = if self.focus_target {
+                1.0 - (1.0 - progress).powi(5)
+            } else {
+                1.0 - (1.0 - progress).powi(3)
+            };
             self.focus = from + (f32::from(self.focus_target) - from) * eased;
             if progress >= 1.0 {
                 self.focus_animation = None;
