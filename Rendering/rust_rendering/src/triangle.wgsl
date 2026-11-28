@@ -221,12 +221,16 @@ fn key_specular(normal: vec3<f32>, view: vec3<f32>, light: vec3<f32>, f0: vec3<f
 fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let authored_normal = normalize(input.normal);
     // Some CAD triangles next to the rear vents contain normals pointing far
-    // away from their face. Fade only those outliers toward the geometric
-    // normal; the gradual transition preserves ordinary rounded surfaces.
+    // away from their face. Satin aluminum around the vents needs a tighter
+    // correction than the glass and other finishes. The gradual transition
+    // preserves ordinary rounded surfaces.
     let face = normalize(cross(dpdx(input.position), dpdy(input.position)));
     let face_normal = face * select(-1.0, 1.0, dot(face, authored_normal) >= 0.0);
     let alignment = dot(face_normal, authored_normal);
-    let normal = normalize(mix(face_normal, authored_normal, smoothstep(0.90, 0.98, alignment)));
+    let aluminum = input.finish.z;
+    let correction_start = mix(0.90, 0.98, aluminum);
+    let correction_end = mix(0.98, 0.999, aluminum);
+    let normal = normalize(mix(face_normal, authored_normal, smoothstep(correction_start, correction_end, alignment)));
     let view = view_direction(input.position);
     let diffuse = max(dot(normal, camera.light_direction.xyz), 0.0);
     // Convert the light's clip coordinates to texture coordinates with a top-left origin.
