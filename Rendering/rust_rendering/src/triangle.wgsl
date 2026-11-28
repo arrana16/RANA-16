@@ -92,7 +92,7 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
         }
     }
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && light_position.z >= 0.0 && light_position.z <= 1.0;
-    return vec4<f32>(0.21, 0.23, 0.26, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
+    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
 }
 
 @vertex
