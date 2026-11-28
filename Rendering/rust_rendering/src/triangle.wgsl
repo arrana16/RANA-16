@@ -69,6 +69,13 @@ fn background_vertex(@builtin(vertex_index) index: u32) -> BackgroundOutput {
 
 @fragment
 fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
+    // When the camera is on the unlit side, the cast shadow falls toward the
+    // camera, not onto the virtual backdrop behind the device.
+    let incidence = dot(camera.background_plane.xyz, camera.light_direction.xyz);
+    if incidence <= 0.05 {
+        return vec4<f32>(0.0);
+    }
+    let backdrop_shadow_fade = smoothstep(0.05, 0.25, incidence);
     let near_h = camera.inverse_view_projection * vec4<f32>(input.clip, 0.0, 1.0);
     let far_h = camera.inverse_view_projection * vec4<f32>(input.clip, 1.0, 1.0);
     let near = near_h.xyz / near_h.w;
@@ -85,7 +92,7 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
         }
     }
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && light_position.z >= 0.0 && light_position.z <= 1.0;
-    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.20, inside));
+    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
 }
 
 @vertex

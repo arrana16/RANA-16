@@ -49,9 +49,8 @@ impl OrbitCamera {
     }
 
     pub(crate) fn light_direction(&self) -> Vec3 {
-        let rotation = glam::Quat::from_rotation_y(self.angles.x)
-            * glam::Quat::from_rotation_x(-self.angles.y);
-        rotation * Vec3::new(-0.5, 0.75, 1.0).normalize()
+        // The studio key is fixed to the device's world, not the camera.
+        Vec3::new(-0.5, 0.75, 1.0).normalize()
     }
     pub(crate) fn new(min: Vec3, max: Vec3, screen_min: Vec3, screen_max: Vec3) -> Self {
         Self {
@@ -199,6 +198,16 @@ impl OrbitDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn studio_light_does_not_follow_the_camera() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE, -Vec3::ONE, Vec3::ONE);
+        let direction = camera.light_direction();
+        camera.inspection_view("rear-angle");
+        assert_eq!(camera.light_direction(), direction);
+        camera.inspection_view("side");
+        assert_eq!(camera.light_direction(), direction);
+    }
 
     #[test]
     fn inspection_views_are_stable_and_ignore_unknown_names() {
