@@ -159,7 +159,7 @@ impl State {
                 shader_location: 2,
             },
             wgpu::VertexAttribute {
-                format: wgpu::VertexFormat::Float32x3,
+                format: wgpu::VertexFormat::Float32x4,
                 offset: std::mem::size_of::<[f32; 10]>() as wgpu::BufferAddress,
                 shader_location: 3,
             },

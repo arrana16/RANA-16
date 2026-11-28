@@ -18,7 +18,7 @@ struct VertexOutput {
     @location(1) normal: vec3<f32>,
     @location(2) light_position: vec3<f32>,
     @location(3) position: vec3<f32>,
-    @location(4) @interpolate(flat) finish: vec3<f32>,
+    @location(4) @interpolate(flat) finish: vec4<f32>,
 }
 
 override encode_srgb: bool = false;
@@ -168,7 +168,11 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
     let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.15 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
-    return output_color(vec4<f32>(body + reflected, input.color.a));
+    let softbox = normalize(mix(camera.background_plane.xyz, camera.light_direction.xyz, 0.36));
+    let gloss_highlight = pow(max(dot(reflection, softbox), 0.0), 36.0);
+    let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
+    let gloss = input.finish.w * (0.11 * gloss_highlight + 0.13 * edge_gloss * environment);
+    return output_color(vec4<f32>(body + reflected + vec3<f32>(gloss), input.color.a));
 }
 
 @vertex
@@ -176,7 +180,7 @@ fn project_front(
     @location(0) position: vec3<f32>,
     @location(1) color: vec4<f32>,
     @location(2) normal: vec3<f32>,
-    @location(3) finish: vec3<f32>,
+    @location(3) finish: vec4<f32>,
 ) -> VertexOutput {
     let clip_position = camera.view_projection * vec4<f32>(position, 1.0);
     return VertexOutput(clip_position, color, normal, project_from_light(position), position, finish);
