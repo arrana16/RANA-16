@@ -15,6 +15,7 @@ const FOCUS_DURATION: Duration = Duration::from_millis(450);
 pub(crate) struct OrbitCamera {
     target: Vec3,
     radius: f32,
+    inspection_scale: f32,
     half_extents: Vec3,
     angles: Vec2,
     returning: Option<(Vec2, Instant)>,
@@ -38,6 +39,13 @@ impl OrbitCamera {
             "rear" => Vec2::new(PI, 0.0),
             _ => return,
         };
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn set_inspection_scale(&mut self, scale: f32) {
+        if scale.is_finite() {
+            self.inspection_scale = scale.clamp(1.0, 1.8);
+        }
     }
 
     // One bounded turn for inspecting reflection movement and transition seams.
@@ -64,6 +72,7 @@ impl OrbitCamera {
         Self {
             target: (min + max) * 0.5,
             radius: (max - min).length() * 0.5,
+            inspection_scale: 1.0,
             half_extents: (max - min) * 0.5,
             angles: Vec2::ZERO,
             returning: None,
@@ -80,7 +89,7 @@ impl OrbitCamera {
         let half_vertical_fov = 17.5_f32.to_radians();
         let half_horizontal_fov = (half_vertical_fov.tan() * aspect).atan();
         let limiting_half_fov = half_vertical_fov.min(half_horizontal_fov);
-        let full_distance = 1.1 * self.radius / limiting_half_fov.sin();
+        let full_distance = 1.1 * self.radius / limiting_half_fov.sin() / self.inspection_scale;
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
             .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * 0.75));
         // Perspective scale is proportional to inverse distance. Interpolating
@@ -206,6 +215,17 @@ impl OrbitDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspection_scale_rejects_nonfinite_and_clamps_extremes() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE, -Vec3::ONE, Vec3::ONE);
+        camera.set_inspection_scale(f32::NAN);
+        assert_eq!(camera.inspection_scale, 1.0);
+        camera.set_inspection_scale(10.0);
+        assert_eq!(camera.inspection_scale, 1.8);
+        camera.set_inspection_scale(0.5);
+        assert_eq!(camera.inspection_scale, 1.0);
+    }
 
     #[test]
     fn inspection_turn_makes_a_bounded_full_rotation() {

@@ -111,6 +111,15 @@ impl State {
             camera.inspection_view(view);
         }
         #[cfg(target_arch = "wasm32")]
+        if let Some(scale) = query
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|parameter| parameter.strip_prefix("inspection_zoom="))
+            .and_then(|value| value.parse::<f32>().ok())
+        {
+            camera.set_inspection_scale(scale);
+        }
+        #[cfg(target_arch = "wasm32")]
         let benchmark_end = query
             .trim_start_matches('?')
             .split('&')

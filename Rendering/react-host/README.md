@@ -32,3 +32,6 @@ browser pacing check, not an isolated GPU-time measurement.
 
 For a continuous motion check, use `?inspection=orbit`. The device makes one
 12-second turn and stops; dragging interrupts the inspection turn.
+
+For closer inspection, add `&inspection_zoom=1.5` to an inspection URL. The
+scale is limited to 1–1.8; the frame may intentionally crop the device.
