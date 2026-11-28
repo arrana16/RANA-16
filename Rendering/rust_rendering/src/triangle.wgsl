@@ -122,34 +122,31 @@ fn aluminum_grain(point: vec3<f32>) -> f32 {
     return mix(lower, upper, t.z) - 0.5;
 }
 
-fn studio_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
-    let toward_light = normalize(camera.light_direction.xyz);
-    let front = camera.background_plane.xyz;
-    let fill = reflect(-toward_light, front);
-    let rim = normalize(toward_light - 1.15 * front);
-    let spread = mix(18.0, 2.0, roughness);
-    let key_panel = pow(max(dot(reflection, toward_light), 0.0), spread * 0.70);
-    let fill_panel = pow(max(dot(reflection, fill), 0.0), spread * 0.45);
-    let rim_panel = pow(max(dot(reflection, rim), 0.0), spread * 1.6);
-    return 0.30 + 0.58 * key_panel + 0.30 * fill_panel + 0.37 * rim_panel;
+// A fixed studio environment, expressed as angular softboxes. Reflections stay
+// in world space as the camera moves; rough surfaces see wider, dimmer panels.
+fn softbox(ray: vec3<f32>, direction: vec3<f32>, width: f32, softness: f32) -> f32 {
+    let cosine = dot(ray, normalize(direction));
+    return smoothstep(width - softness, width + softness, cosine);
 }
 
-fn strip_light_reflection(reflection: vec3<f32>) -> f32 {
-    let front = camera.background_plane.xyz;
-    let right = normalize(vec3<f32>(
-        camera.view_projection[0].x,
-        camera.view_projection[1].x,
-        camera.view_projection[2].x,
-    ));
-    let up = cross(front, right);
-    // Project the reflected ray onto a virtual studio plane facing the camera.
-    let facing = dot(reflection, front);
-    let panel = vec2<f32>(dot(reflection, right), dot(reflection, up)) / max(facing, 0.05);
-    let across_strip = dot(panel, vec2<f32>(0.85, 0.52)) - 0.06;
-    let along_strip = dot(panel, vec2<f32>(-0.52, 0.85));
-    let edge = max(abs(across_strip) - 0.027, abs(along_strip) - 0.38);
-    let antialias = clamp(fwidth(edge), 0.003, 0.022);
-    return select(0.0, 1.0 - smoothstep(-antialias, antialias, edge), facing > 0.05);
+fn studio_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
+    let blur = roughness * roughness;
+    let key = softbox(reflection, vec3<f32>(-0.55, 0.8, 1.0), 0.91 - 0.18 * blur, 0.045 + 0.14 * blur);
+    let fill = softbox(reflection, vec3<f32>(0.85, 0.15, 0.7), 0.89 - 0.20 * blur, 0.06 + 0.16 * blur);
+    let rim = softbox(reflection, vec3<f32>(0.1, 0.9, -0.65), 0.95 - 0.12 * blur, 0.025 + 0.10 * blur);
+    let sky = smoothstep(-0.7, 0.8, reflection.y);
+    return 0.24 + 0.16 * sky + 0.44 * key + 0.24 * fill + 0.48 * rim;
+}
+
+fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
+    // A long rectangular softbox, rather than a painted stripe in camera space.
+    let facing = reflection.z;
+    let panel = reflection.xy / max(facing, 0.05);
+    let across = dot(panel, vec2<f32>(0.85, 0.52)) - 0.35;
+    let along = dot(panel, vec2<f32>(-0.52, 0.85));
+    let edge = max(abs(across) - 0.10, abs(along) - 0.8);
+    let softness = 0.035 + roughness * 0.18 + fwidth(edge);
+    return select(0.0, 1.0 - smoothstep(-softness, softness, edge), facing > 0.05);
 }
 
 @fragment
@@ -181,13 +178,13 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflection = reflect(-view, normal);
     let environment = studio_reflection(reflection, roughness);
     // Offset the broad reflector toward the key to give the satin face a soft falloff.
-    let panel_direction = normalize(mix(camera.background_plane.xyz, camera.light_direction.xyz, 0.32));
+    let panel_direction = normalize(vec3<f32>(-0.3, 0.45, 1.0));
     let frontal_panel = max(dot(reflection, panel_direction), 0.0);
     let aluminum_fill = 0.48 * frontal_panel * frontal_panel * input.finish.z;
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
     let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.045 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
-    let gloss_highlight = strip_light_reflection(reflection);
+    let gloss_highlight = strip_light_reflection(reflection, roughness);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
     let gloss = input.finish.w * (0.20 * gloss_highlight + 0.10 * edge_gloss * environment);
     let substrate = body * (1.0 - 0.43 * input.finish.w) + reflected;
