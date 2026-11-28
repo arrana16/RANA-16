@@ -11,6 +11,7 @@ const MAX_PITCH: f32 = PI / 2.0;
 const FOCUSED_ORBIT_LIMIT: f32 = PI / 6.0;
 const RETURN_DURATION: Duration = Duration::from_millis(200);
 const FOCUS_DURATION: Duration = Duration::from_millis(450);
+const PRESENTATION_ANGLES: Vec2 = Vec2::new(0.15, 0.09);
 
 pub(crate) struct OrbitCamera {
     target: Vec3,
@@ -26,9 +27,15 @@ pub(crate) struct OrbitCamera {
 }
 
 impl OrbitCamera {
+    fn view_angles(&self) -> Vec2 {
+        let room = Vec2::ONE - self.angles.abs() / Vec2::new(PI, MAX_PITCH);
+        self.angles + PRESENTATION_ANGLES * room * (1.0 - self.focus)
+    }
+
     pub(crate) fn background_plane(&self) -> [f32; 4] {
-        let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
-        let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
+        let angles = self.view_angles();
+        let (sin_yaw, cos_yaw) = angles.x.sin_cos();
+        let (sin_pitch, cos_pitch) = angles.y.sin_cos();
         let normal = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
         let distance = normal.abs().dot(self.half_extents) + 5.0;
         let point = self.target - normal * distance;
@@ -36,8 +43,9 @@ impl OrbitCamera {
     }
 
     pub(crate) fn light_direction(&self) -> Vec3 {
-        let rotation = glam::Quat::from_rotation_y(self.angles.x)
-            * glam::Quat::from_rotation_x(-self.angles.y);
+        let angles = self.view_angles();
+        let rotation =
+            glam::Quat::from_rotation_y(angles.x) * glam::Quat::from_rotation_x(-angles.y);
         rotation * Vec3::new(-0.5, 0.75, 1.0).normalize()
     }
     pub(crate) fn new(min: Vec3, max: Vec3, screen_min: Vec3, screen_max: Vec3) -> Self {
@@ -72,8 +80,9 @@ impl OrbitCamera {
             + (self.target - self.screen_center)
                 * ((1.0 - self.focus) * apparent_distance / full_screen_distance);
         let distance = apparent_distance - target.z + self.screen_center.z;
-        let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
-        let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
+        let angles = self.view_angles();
+        let (sin_yaw, cos_yaw) = angles.x.sin_cos();
+        let (sin_pitch, cos_pitch) = angles.y.sin_cos();
         let direction = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
         let up = Vec3::new(-sin_yaw * sin_pitch, cos_pitch, -cos_yaw * sin_pitch);
         let view = look_at_mat4(target + direction * distance, target, up);

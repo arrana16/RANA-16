@@ -1,7 +1,7 @@
 use glam::{Mat4, Vec2, Vec3};
 use wgpu::util::DeviceExt;
 
-use crate::{DEPTH_FORMAT, SAMPLE_COUNT};
+use crate::{DEPTH_FORMAT, SAMPLE_COUNT, mesh::MeshVertex};
 
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 320;
@@ -24,7 +24,7 @@ impl ScreenSurface {
         (self.min, self.max)
     }
     pub(crate) fn from_mesh(
-        vertices: &[[f32; 10]],
+        vertices: &[MeshVertex],
         screen_indices: &[u32],
         body_indices: &[u32],
     ) -> anyhow::Result<Self> {

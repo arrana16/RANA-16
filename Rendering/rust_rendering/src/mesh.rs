@@ -3,8 +3,10 @@ use log::info;
 
 use crate::screen::ScreenSurface;
 
+pub(crate) type MeshVertex = [f32; 13];
+
 pub(crate) struct DeviceMesh {
-    pub(crate) vertices: Vec<[f32; 10]>,
+    pub(crate) vertices: Vec<MeshVertex>,
     pub(crate) indices: Vec<u32>,
     pub(crate) body_index_count: u32,
     pub(crate) bounds: (Vec3, Vec3),
@@ -36,7 +38,16 @@ impl DeviceMesh {
             );
             let material = primitive.material();
             let name = material.name().unwrap_or("unnamed");
-            let [r, g, b, a] = material.pbr_metallic_roughness().base_color_factor();
+            let pbr = material.pbr_metallic_roughness();
+            let [r, g, b, a] = pbr.base_color_factor();
+            let [metallic, roughness, grain] = match name {
+                "Aluminum_-_Satin" => [1.0, 0.42, 1.0],
+                "Steel_-_Satin" => [1.0, 0.44, 0.0],
+                "Gold_-_Polished" => [1.0, 0.24, 0.0],
+                "Glass_Dark" | "Glass_Clear" => [0.0, 0.23, 0.0],
+                "ABS_(White)" => [0.0, 0.66, 0.0],
+                _ => [pbr.metallic_factor(), pbr.roughness_factor(), 0.0],
+            };
             info!(
                 "Primitive {} material {name} base RGBA: {r}, {g}, {b}, {a}",
                 primitive.index()
@@ -60,7 +71,7 @@ impl DeviceMesh {
                 let position = Vec3::new(x, y, z);
                 min = min.min(position);
                 max = max.max(position);
-                vertices.push([x, y, z, r, g, b, a, nx, ny, nz]);
+                vertices.push([x, y, z, r, g, b, a, nx, ny, nz, metallic, roughness, grain]);
             }
 
             let indices: Vec<_> = reader

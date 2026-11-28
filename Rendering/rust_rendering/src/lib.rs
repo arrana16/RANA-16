@@ -158,10 +158,15 @@ impl State {
                 offset: std::mem::size_of::<[f32; 7]>() as wgpu::BufferAddress,
                 shader_location: 2,
             },
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x3,
+                offset: std::mem::size_of::<[f32; 10]>() as wgpu::BufferAddress,
+                shader_location: 3,
+            },
         ];
 
         let buffer_layouts = [Some(wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<[f32; 10]>() as wgpu::BufferAddress,
+            array_stride: std::mem::size_of::<mesh::MeshVertex>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &attributes,
         })];
