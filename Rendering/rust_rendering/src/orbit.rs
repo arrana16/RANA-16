@@ -38,7 +38,7 @@ impl OrbitCamera {
     pub(crate) fn light_direction(&self) -> Vec3 {
         let rotation = glam::Quat::from_rotation_y(self.angles.x)
             * glam::Quat::from_rotation_x(-self.angles.y);
-        rotation * Vec3::new(0.0, 0.75, 1.0).normalize()
+        rotation * Vec3::new(-0.5, 0.75, 1.0).normalize()
     }
     pub(crate) fn new(min: Vec3, max: Vec3, screen_min: Vec3, screen_max: Vec3) -> Self {
         Self {
