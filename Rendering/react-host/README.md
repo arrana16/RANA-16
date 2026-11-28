@@ -19,7 +19,7 @@ For a production bundle, use `npm run build`.
 ## Repeatable inspection views
 
 For visual comparisons, append `?inspection=front`, `front-angle`, `side`,
-`rear-angle`, or `rear` to the local URL (for example,
+`rear-angle`, `front-right`, or `rear` to the local URL (for example,
 `http://127.0.0.1:5173/?inspection=rear-angle`). These set the initial camera
 position; normal drag, return, and screen interaction still work. Use the same
 viewport dimensions for before/after screenshots.

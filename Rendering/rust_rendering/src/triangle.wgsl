@@ -75,7 +75,7 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
     if incidence <= 0.05 {
         return vec4<f32>(0.0);
     }
-    let backdrop_shadow_fade = smoothstep(0.05, 0.25, incidence);
+    let backdrop_shadow_fade = smoothstep(0.18, 0.45, incidence);
     let near_h = camera.inverse_view_projection * vec4<f32>(input.clip, 0.0, 1.0);
     let far_h = camera.inverse_view_projection * vec4<f32>(input.clip, 1.0, 1.0);
     let near = near_h.xyz / near_h.w;
@@ -161,6 +161,28 @@ fn satin_card(position: vec3<f32>, reflection: vec3<f32>, roughness: f32) -> f32
     return select(0.0, 1.0 - smoothstep(-softness, softness, edge), facing > 0.05);
 }
 
+// Large cards to either side and behind the product keep polished surfaces
+// legible when the key light or front card are outside the reflected view.
+// Their finite extent makes the fill vary smoothly over the case as it turns.
+fn wraparound_cards(position: vec3<f32>, reflection: vec3<f32>, roughness: f32) -> f32 {
+    let side_facing = abs(reflection.x);
+    let side_sign = select(-1.0, 1.0, reflection.x >= 0.0);
+    let side_distance = (240.0 - side_sign * position.x) / max(side_facing, 0.05);
+    let side_hit = position.yz + reflection.yz * side_distance;
+    let side_local = abs(side_hit - vec2<f32>(45.0, -65.0));
+    let softness = 60.0 + 120.0 * roughness;
+    let side_edge = max(side_local.x - 175.0, side_local.y - 210.0);
+    let side = (1.0 - smoothstep(-softness, softness, side_edge)) * smoothstep(0.05, 0.30, side_facing);
+
+    let back_facing = max(-reflection.z, 0.0);
+    let back_distance = (240.0 + position.z) / max(back_facing, 0.05);
+    let back_hit = position.xy + reflection.xy * back_distance;
+    let back_local = abs(back_hit - vec2<f32>(40.0, 45.0));
+    let back_edge = max(back_local.x - 185.0, back_local.y - 190.0);
+    let back = (1.0 - smoothstep(-softness, softness, back_edge)) * smoothstep(0.05, 0.30, back_facing);
+    return max(side, back);
+}
+
 fn strip_light_reflection(reflection: vec3<f32>, roughness: f32) -> f32 {
     // A long rectangular softbox, rather than a painted stripe in camera space.
     let facing = reflection.z;
@@ -226,10 +248,12 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflectance = mix(vec3<f32>(0.04), base, metallic);
     let fresnel = reflectance + (1.0 - reflectance) * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
     let reflection = reflect(-view, normal);
-    let environment = studio_reflection(reflection, roughness);
+    let base_environment = studio_reflection(reflection, roughness);
+    let wrap_fill = wraparound_cards(input.position, reflection, roughness) * metallic;
+    let environment = base_environment + (1.0 - base_environment) * 0.68 * wrap_fill;
     let aluminum_fill = 0.65 * satin_card(input.position, reflection, roughness) * input.finish.z;
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
-    let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.045 * grain);
+    let reflected = fresnel * reflected_light * (0.90 + 0.10 * visibility) * (1.0 + 0.045 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
     let gloss_highlight = strip_light_reflection(reflection, roughness);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);

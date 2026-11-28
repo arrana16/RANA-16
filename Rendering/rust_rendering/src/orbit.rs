@@ -32,6 +32,7 @@ impl OrbitCamera {
         self.angles = match view {
             "front" => Vec2::ZERO,
             "front-angle" => Vec2::new(-0.65, 0.22),
+            "front-right" => Vec2::new(1.0, 0.10),
             "side" => Vec2::new(-1.35, 0.15),
             "rear-angle" => Vec2::new(2.55, 0.18),
             "rear" => Vec2::new(PI, 0.0),
