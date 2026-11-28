@@ -1,8 +1,10 @@
+mod mesh;
 mod orbit;
+mod screen;
 
 use std::sync::Arc;
 
-use glam::{Vec2, Vec3};
+use glam::Vec2;
 use log::info;
 use web_time::Instant;
 use wgpu::util::DeviceExt;
@@ -15,7 +17,9 @@ use winit::{
     window::Window,
 };
 
+use mesh::DeviceMesh;
 use orbit::{OrbitCamera, OrbitDrag};
+use screen::DeviceScreen;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -29,6 +33,12 @@ const SHADOW_MAP_SIZE: u32 = 1024;
 enum PointerId {
     Mouse,
     Touch(u64),
+}
+
+struct PointerGesture {
+    id: PointerId,
+    drag: OrbitDrag,
+    started_on_button: bool,
 }
 
 pub struct State {
@@ -45,86 +55,21 @@ pub struct State {
     camera: OrbitCamera,
     camera_buffer: wgpu::Buffer,
     camera_bind_group: wgpu::BindGroup,
-    pointer: Option<(PointerId, OrbitDrag)>,
+    pointer: Option<PointerGesture>,
     cursor: Option<PhysicalPosition<f64>>,
+    screen: DeviceScreen,
+    screen_key: Option<KeyCode>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
+    body_index_count: u32,
 }
 
 impl State {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
-        let asset = gltf::Gltf::from_slice(include_bytes!("../../../CAD/RANA16.glb"))?;
-        let blob = asset
-            .blob
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("Missing embedded GLB data"))?;
-
-        let mesh = asset
-            .meshes()
-            .find(|mesh| mesh.name() == Some("RANA-16 v5"))
-            .ok_or_else(|| anyhow::anyhow!("Mesh not found"))?;
-
-        let mut vertices = Vec::<[f32; 10]>::new();
-        let mut indices = Vec::<u32>::new();
-        let mut min = Vec3::splat(f32::INFINITY);
-        let mut max = Vec3::splat(f32::NEG_INFINITY);
-
-        for primitive in mesh.primitives() {
-            if primitive.mode() != gltf::mesh::Mode::Triangles {
-                anyhow::bail!("Expected a triangle list for each device mesh primitive");
-            }
-
-            let material = primitive.material();
-            let base_color = material.pbr_metallic_roughness().base_color_factor();
-            info!(
-                "Primitive {} material {} base RGBA: {:?}",
-                primitive.index(),
-                material.name().unwrap_or("unnamed"),
-                base_color
-            );
-
-            let reader = primitive.reader(|_| Some(blob));
-            let base_vertex = u32::try_from(vertices.len())?;
-            let primitive_positions = reader
-                .read_positions()
-                .ok_or_else(|| anyhow::anyhow!("Primitive has no positions"))?;
-            let primitive_normals = reader
-                .read_normals()
-                .ok_or_else(|| anyhow::anyhow!("Primitive has no normals"))?;
-            if primitive_positions.len() != primitive_normals.len() {
-                anyhow::bail!(
-                    "Primitive {} position and normal counts differ",
-                    primitive.index()
-                );
-            }
-
-            let primitive_indices = reader
-                .read_indices()
-                .ok_or_else(|| anyhow::anyhow!("Primitive has no indices"))?
-                .into_u32();
-
-            let [r, g, b, a] = base_color;
-            for ([x, y, z], [nx, ny, nz]) in primitive_positions.zip(primitive_normals) {
-                let position = Vec3::new(x, y, z);
-                min = min.min(position);
-                max = max.max(position);
-                vertices.push([x, y, z, r, g, b, a, nx, ny, nz]);
-            }
-            for index in primitive_indices {
-                let combined_index = base_vertex
-                    .checked_add(index)
-                    .ok_or_else(|| anyhow::anyhow!("Combined vertex index exceeds u32"))?;
-                indices.push(combined_index);
-            }
-        }
-
-        if indices.is_empty() {
-            anyhow::bail!("Device mesh has no indexed triangles");
-        }
-
-        let index_count = u32::try_from(indices.len())?;
-        let camera = OrbitCamera::new(min, max);
+        let mesh = DeviceMesh::load()?;
+        let index_count = u32::try_from(mesh.indices.len())?;
+        let camera = OrbitCamera::new(mesh.bounds.0, mesh.bounds.1);
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -153,14 +98,14 @@ impl State {
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("RANA-16 vertices"),
-            contents: bytemuck::cast_slice(&vertices),
+            contents: bytemuck::cast_slice(&mesh.vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
         info!("Vertex buffer size: {} bytes", vertex_buffer.size());
 
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("RANA-16 indices"),
-            contents: bytemuck::cast_slice(&indices),
+            contents: bytemuck::cast_slice(&mesh.indices),
             usage: wgpu::BufferUsages::INDEX,
         });
 
@@ -286,6 +231,8 @@ impl State {
             multiview_mask: None,
             cache: None,
         });
+        let screen =
+            DeviceScreen::new(mesh.screen, &device, &shader, &camera_layout, config.format);
 
         let shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("RANA-16 shadow map"),
@@ -365,9 +312,12 @@ impl State {
             camera_bind_group,
             pointer: None,
             cursor: None,
+            screen,
+            screen_key: None,
             vertex_buffer,
             index_buffer,
             index_count,
+            body_index_count: mesh.body_index_count,
         };
         info!("Shadow map size: {:?}", state.shadow_view.texture().size());
         state.resize(size.width, size.height);
@@ -425,38 +375,81 @@ impl State {
         }
 
         self.camera.interrupt_return();
-        self.pointer = Some((pointer, OrbitDrag::new(self.logical_position(position))));
+        self.screen_key = None;
+        let started_on_button = self.hits_screen_button(position);
+        self.pointer = Some(PointerGesture {
+            id: pointer,
+            drag: OrbitDrag::new(self.logical_position(position)),
+            started_on_button,
+        });
+        self.show_screen_pressed(started_on_button);
     }
 
     fn move_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
-        let position = self.logical_position(position);
-        let Some((active, drag)) = &mut self.pointer else {
+        let logical_position = self.logical_position(position);
+        let Some(gesture) = self
+            .pointer
+            .as_mut()
+            .filter(|gesture| gesture.id == pointer)
+        else {
             return;
         };
-        if *active == pointer
-            && let Some(delta) = drag.moved_to(position)
-        {
+        if let Some(delta) = gesture.drag.moved_to(logical_position) {
+            self.screen.set_pressed(false);
             let logical_viewport = self.viewport() / self.window.scale_factor() as f32;
             self.camera.orbit(delta, logical_viewport);
             self.window.request_redraw();
+        } else if gesture.started_on_button {
+            self.show_screen_pressed(self.hits_screen_button(position));
         }
     }
 
     fn end_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
-        if self
-            .pointer
-            .as_ref()
-            .is_some_and(|(active, _)| *active == pointer)
-        {
+        if self.has_pointer(pointer) {
             self.move_pointer(pointer, position);
+            if self.screen.is_pressed() {
+                self.screen.activate();
+            }
             self.cancel_pointer();
         }
     }
 
+    fn has_pointer(&self, pointer: PointerId) -> bool {
+        self.pointer
+            .as_ref()
+            .is_some_and(|gesture| gesture.id == pointer)
+    }
+
     fn cancel_pointer(&mut self) {
         if self.pointer.take().is_some() {
+            self.screen.set_pressed(false);
             self.camera.return_to_front(Instant::now());
             self.window.request_redraw();
+        }
+    }
+
+    fn hits_screen_button(&self, position: PhysicalPosition<f64>) -> bool {
+        let viewport = self.viewport();
+        let position = Vec2::new(position.x as f32, position.y as f32);
+        self.screen
+            .surface
+            .hits_button(self.camera.view_projection(viewport), position, viewport)
+    }
+
+    fn show_screen_pressed(&mut self, pressed: bool) {
+        if self.screen.set_pressed(pressed) {
+            self.window.request_redraw();
+        }
+    }
+
+    fn screen_keyboard_input(&mut self, code: KeyCode, pressed: bool, repeat: bool) {
+        if pressed && !repeat && self.pointer.is_none() && self.screen_key.is_none() {
+            self.screen_key = Some(code);
+            self.show_screen_pressed(true);
+        } else if !pressed && self.screen_key == Some(code) {
+            self.screen_key = None;
+            self.show_screen_pressed(false);
+            self.screen.activate();
         }
     }
 
@@ -494,6 +487,7 @@ impl State {
         };
 
         let mut encoder = self.device.create_command_encoder(&descriptor);
+        self.screen.paint(&self.queue, &mut encoder);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Shadow depth pass"),
@@ -547,7 +541,8 @@ impl State {
             pass.set_bind_group(1, &self.shadow_bind_group, &[]);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..self.index_count, 0, 0..1);
+            pass.draw_indexed(0..self.body_index_count, 0, 0..1);
+            self.screen.draw(&mut pass, &self.camera_bind_group);
         }
 
         let commands = encoder.finish();
@@ -660,7 +655,7 @@ impl ApplicationHandler<State> for App {
             }
             WindowEvent::CursorLeft { .. } => {
                 state.cursor = None;
-                if matches!(state.pointer, Some((PointerId::Mouse, _))) {
+                if state.has_pointer(PointerId::Mouse) {
                     state.cancel_pointer();
                 }
             }
@@ -684,27 +679,31 @@ impl ApplicationHandler<State> for App {
                     TouchPhase::Moved => state.move_pointer(pointer, touch.location),
                     TouchPhase::Ended => state.end_pointer(pointer, touch.location),
                     TouchPhase::Cancelled => {
-                        if state
-                            .pointer
-                            .as_ref()
-                            .is_some_and(|(active, _)| *active == pointer)
-                        {
+                        if state.has_pointer(pointer) {
                             state.cancel_pointer();
                         }
                     }
                 }
             }
-            WindowEvent::Focused(false) => state.cancel_pointer(),
+            WindowEvent::Focused(false) => {
+                state.cancel_pointer();
+                state.screen_key = None;
+                state.show_screen_pressed(false);
+            }
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
                         physical_key: PhysicalKey::Code(code),
-                        state,
+                        state: key_state,
+                        repeat,
                         ..
                     },
                 ..
-            } => match (code, state.is_pressed()) {
+            } => match (code, key_state.is_pressed()) {
                 (KeyCode::Escape, true) => event_loop.exit(),
+                (KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space, pressed) => {
+                    state.screen_keyboard_input(code, pressed, repeat);
+                }
                 _ => {}
             },
             _ => {}

@@ -8,6 +8,7 @@ p { color: #b6c0cf; }
 .eyebrow { color: #77d8ad; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .renderer { overflow: hidden; border: 1px solid #2c3646; border-radius: 16px; background: #171d27; box-shadow: 0 18px 60px #0006; }
 canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #080b10; touch-action: none; }
+canvas:focus-visible { outline: 2px solid #77d8ad; outline-offset: -2px; }
 .renderer p { margin: 0; padding: 12px 16px; font-size: .9rem; }
 
 @media (max-width: 600px) {

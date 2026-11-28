@@ -14,7 +14,7 @@ export default function RendererCanvas() {
         await wasm.default();
         if (!active) return;
         wasm.start();
-        setStatus("Renderer is running");
+        setStatus("Drag to orbit. Tap the screen button, or focus the device and press Enter or Space.");
       } catch (error) {
         console.error("Unable to start the Rust renderer", error);
         if (active) setStatus("Unable to start the renderer — see the browser console.");
@@ -31,8 +31,17 @@ export default function RendererCanvas() {
 
   return (
     <section className="renderer" aria-label="Rust renderer">
-      <canvas id="canvas" aria-label="Rust WebAssembly renderer" />
-      <p role="status">{status}</p>
+      <canvas
+        id="canvas"
+        aria-label="Interactive RANA-16 device"
+        aria-describedby="renderer-status"
+        tabIndex={0}
+        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+        onKeyDown={(event) => {
+          if (event.key === " " || event.key === "Enter") event.preventDefault();
+        }}
+      />
+      <p id="renderer-status" role="status">{status}</p>
     </section>
   );
 }
