@@ -16,6 +16,7 @@ use wasm_bindgen::prelude::*;
 use winit::platform::web::EventLoopExtWebSys;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+const SHADOW_MAP_SIZE: u32 = 1024;
 
 // This will store the state of our game
 pub struct State {
@@ -25,6 +26,9 @@ pub struct State {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     depth_view: Option<wgpu::TextureView>,
+    shadow_view: wgpu::TextureView,
+    shadow_pipeline: wgpu::RenderPipeline,
+    shadow_bind_group: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -211,6 +215,67 @@ impl State {
             cache: None,
         });
 
+        let shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("RANA-16 shadow map"),
+            size: wgpu::Extent3d {
+                width: SHADOW_MAP_SIZE,
+                height: SHADOW_MAP_SIZE,
+                depth_or_array_layers: 1,
+            },
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            mip_level_count: 1,
+            sample_count: 1,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let shadow_view = shadow_texture.create_view(&Default::default());
+        let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("RANA-16 shadow comparison sampler"),
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+        let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("RANA-16 shadow map bindings"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&shadow_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                },
+            ],
+        });
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("RANA-16 shadow depth pipeline"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("shadow_vertex"),
+                buffers: &buffer_layouts,
+                compilation_options: Default::default(),
+            },
+            fragment: None,
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: wgpu::DepthBiasState {
+                    constant: 1,
+                    slope_scale: 1.0,
+                    clamp: 0.0,
+                },
+            }),
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
         let size = window.inner_size();
         let mut state = Self {
             window,
@@ -219,11 +284,15 @@ impl State {
             queue,
             config,
             depth_view: None,
+            shadow_view,
+            shadow_pipeline,
+            shadow_bind_group,
             pipeline,
             vertex_buffer,
             index_buffer,
             index_count,
         };
+        info!("Shadow map size: {:?}", state.shadow_view.texture().size());
         state.resize(size.width, size.height);
 
         log::info!("adapter: {:?}", adapter);
@@ -280,10 +349,30 @@ impl State {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         let descriptor = wgpu::CommandEncoderDescriptor {
-            label: Some("Clear canvas"),
+            label: Some("RANA-16 frame"),
         };
 
         let mut encoder = self.device.create_command_encoder(&descriptor);
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Shadow depth pass"),
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.shadow_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+            pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..self.index_count, 0, 0..1);
+        }
+
         let color_attachment = wgpu::RenderPassColorAttachment {
             view: &view,
             depth_slice: None,
@@ -298,7 +387,7 @@ impl State {
             let attachments = [Some(color_attachment)];
 
             let descriptor = wgpu::RenderPassDescriptor {
-                label: Some("Clear canvas pass"),
+                label: Some("Camera pass"),
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
@@ -313,6 +402,7 @@ impl State {
 
             let mut pass = encoder.begin_render_pass(&descriptor);
             pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.shadow_bind_group, &[]);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..self.index_count, 0, 0..1);
