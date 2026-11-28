@@ -1,25 +1,9 @@
-const MODEL_YAW_DEGREES: f32 = 45.0;
 const LIGHT_DIRECTION: vec3<f32> = vec3<f32>(-0.5, 0.75, 1.0);
 const LIGHT_HALF_EXTENT: f32 = 110.0;
 
-@group(0) @binding(0) var shadow_map: texture_depth_2d;
-@group(0) @binding(1) var shadow_sampler: sampler_comparison;
-
-fn rotate_y(point: vec3<f32>, angle: f32) -> vec3<f32> {
-    let c = cos(angle);
-    let s = sin(angle);
-
-    return vec3<f32>(
-         c * point.x + s * point.z,
-         point.y,
-        -s * point.x + c * point.z,
-    );
-}
-
-@vertex
-fn place_vertex(@location(0) position: vec2<f32>) -> @builtin(position) vec4<f32> {
-    return vec4<f32>(position, 0.0, 1.0);
-}
+@group(0) @binding(0) var<uniform> view_projection: mat4x4<f32>;
+@group(1) @binding(0) var shadow_map: texture_depth_2d;
+@group(1) @binding(1) var shadow_sampler: sampler_comparison;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -51,8 +35,7 @@ fn project_from_light(point: vec3<f32>) -> vec3<f32> {
 
 @vertex
 fn shadow_vertex(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
-    let rotated = rotate_y(position, radians(MODEL_YAW_DEGREES));
-    return vec4<f32>(project_from_light(rotated), 1.0);
+    return vec4<f32>(project_from_light(position), 1.0);
 }
 
 fn shade_directional(
@@ -101,16 +84,6 @@ fn project_front(
     @location(1) color: vec4<f32>,
     @location(2) normal: vec3<f32>,
 ) -> VertexOutput {
-    let scale = 0.01;
-    let aspect = 16.0 / 9.0;
-    let angle = radians(MODEL_YAW_DEGREES);
-    let rot_position = rotate_y(position, angle);
-    let rot_normal = rotate_y(normal, angle);
-    let clip_position = vec4<f32>(
-        rot_position.x * scale / aspect,
-        rot_position.y * scale,
-        0.5 - rot_position.z * 0.007,
-        1.0,
-    );
-    return VertexOutput(clip_position, color, rot_normal, project_from_light(rot_position));
+    let clip_position = view_projection * vec4<f32>(position, 1.0);
+    return VertexOutput(clip_position, color, normal, project_from_light(position));
 }

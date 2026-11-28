@@ -1,14 +1,21 @@
+mod orbit;
+
 use std::sync::Arc;
 
+use glam::{Vec2, Vec3};
 use log::info;
+use web_time::Instant;
 use wgpu::util::DeviceExt;
 use winit::{
     application::ApplicationHandler,
+    dpi::PhysicalPosition,
     event::*,
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
+
+use orbit::{OrbitCamera, OrbitDrag};
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -18,7 +25,12 @@ use winit::platform::web::EventLoopExtWebSys;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
 const SHADOW_MAP_SIZE: u32 = 1024;
 
-// This will store the state of our game
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PointerId {
+    Mouse,
+    Touch(u64),
+}
+
 pub struct State {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -30,14 +42,17 @@ pub struct State {
     shadow_pipeline: wgpu::RenderPipeline,
     shadow_bind_group: wgpu::BindGroup,
     pipeline: wgpu::RenderPipeline,
+    camera: OrbitCamera,
+    camera_buffer: wgpu::Buffer,
+    camera_bind_group: wgpu::BindGroup,
+    pointer: Option<(PointerId, OrbitDrag)>,
+    cursor: Option<PhysicalPosition<f64>>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
 }
 
 impl State {
-    // We don't need this to be async right now,
-    // but we will in the next tutorial
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
         let asset = gltf::Gltf::from_slice(include_bytes!("../../../CAD/RANA16.glb"))?;
         let blob = asset
@@ -52,6 +67,8 @@ impl State {
 
         let mut vertices = Vec::<[f32; 10]>::new();
         let mut indices = Vec::<u32>::new();
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
 
         for primitive in mesh.primitives() {
             if primitive.mode() != gltf::mesh::Mode::Triangles {
@@ -88,11 +105,12 @@ impl State {
                 .into_u32();
 
             let [r, g, b, a] = base_color;
-            vertices.extend(
-                primitive_positions
-                    .zip(primitive_normals)
-                    .map(|([x, y, z], [nx, ny, nz])| [x, y, z, r, g, b, a, nx, ny, nz]),
-            );
+            for ([x, y, z], [nx, ny, nz]) in primitive_positions.zip(primitive_normals) {
+                let position = Vec3::new(x, y, z);
+                min = min.min(position);
+                max = max.max(position);
+                vertices.push([x, y, z, r, g, b, a, nx, ny, nz]);
+            }
             for index in primitive_indices {
                 let combined_index = base_vertex
                     .checked_add(index)
@@ -106,6 +124,7 @@ impl State {
         }
 
         let index_count = u32::try_from(indices.len())?;
+        let camera = OrbitCamera::new(min, max);
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;
@@ -121,7 +140,7 @@ impl State {
         let source = include_str!("triangle.wgsl");
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Example shader"),
+            label: Some("RANA-16 device shader"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let config = surface
@@ -194,9 +213,62 @@ impl State {
             },
         };
 
+        let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Camera layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(64),
+                },
+                count: None,
+            }],
+        });
+        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Camera view projection"),
+            size: 64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Camera bindings"),
+            layout: &camera_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            }],
+        });
+        let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Shadow map layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
+        });
+        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Device mesh layout"),
+            bind_group_layouts: &[Some(&camera_layout), Some(&shadow_layout)],
+            ..Default::default()
+        });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("RANA-16 mesh pipeline"),
-            layout: None,
+            layout: Some(&mesh_layout),
             vertex,
             fragment: Some(fragment),
             primitive: wgpu::PrimitiveState {
@@ -237,7 +309,7 @@ impl State {
         });
         let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("RANA-16 shadow map bindings"),
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &shadow_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -288,6 +360,11 @@ impl State {
             shadow_pipeline,
             shadow_bind_group,
             pipeline,
+            camera,
+            camera_buffer,
+            camera_bind_group,
+            pointer: None,
+            cursor: None,
             vertex_buffer,
             index_buffer,
             index_count,
@@ -300,6 +377,10 @@ impl State {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
+        if width != self.config.width || height != self.config.height {
+            self.cancel_pointer();
+            self.cursor = None;
+        }
         if width > 0 && height > 0 {
             log::info!("width: {:?}, height: {:?}", width, height);
             self.config.width = width;
@@ -329,10 +410,70 @@ impl State {
         }
     }
 
+    fn viewport(&self) -> Vec2 {
+        Vec2::new(self.config.width as f32, self.config.height as f32)
+    }
+
+    fn logical_position(&self, position: PhysicalPosition<f64>) -> Vec2 {
+        let position = position.to_logical::<f32>(self.window.scale_factor());
+        Vec2::new(position.x, position.y)
+    }
+
+    fn begin_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
+        if self.pointer.is_some() || self.depth_view.is_none() {
+            return;
+        }
+
+        self.camera.interrupt_return();
+        self.pointer = Some((pointer, OrbitDrag::new(self.logical_position(position))));
+    }
+
+    fn move_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
+        let position = self.logical_position(position);
+        let Some((active, drag)) = &mut self.pointer else {
+            return;
+        };
+        if *active == pointer
+            && let Some(delta) = drag.moved_to(position)
+        {
+            let logical_viewport = self.viewport() / self.window.scale_factor() as f32;
+            self.camera.orbit(delta, logical_viewport);
+            self.window.request_redraw();
+        }
+    }
+
+    fn end_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
+        if self
+            .pointer
+            .as_ref()
+            .is_some_and(|(active, _)| *active == pointer)
+        {
+            self.move_pointer(pointer, position);
+            self.cancel_pointer();
+        }
+    }
+
+    fn cancel_pointer(&mut self) {
+        if self.pointer.take().is_some() {
+            self.camera.return_to_front(Instant::now());
+            self.window.request_redraw();
+        }
+    }
+
     pub fn render(&mut self) {
         let Some(depth_view) = self.depth_view.as_ref() else {
             return;
         };
+
+        if self.camera.advance(Instant::now()) {
+            self.window.request_redraw();
+        }
+        let view_projection = self.camera.view_projection(self.viewport()).to_cols_array();
+        self.queue.write_buffer(
+            &self.camera_buffer,
+            0,
+            bytemuck::cast_slice(&view_projection),
+        );
 
         let clear_color = wgpu::Color::GREEN;
         let frame = match self.surface.get_current_texture() {
@@ -402,7 +543,8 @@ impl State {
 
             let mut pass = encoder.begin_render_pass(&descriptor);
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.shadow_bind_group, &[]);
+            pass.set_bind_group(0, &self.camera_bind_group, &[]);
+            pass.set_bind_group(1, &self.shadow_bind_group, &[]);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..self.index_count, 0, 0..1);
@@ -411,8 +553,6 @@ impl State {
         let commands = encoder.finish();
         self.queue.submit([commands]);
         self.queue.present(frame);
-        log::info!("{:?}", clear_color);
-        // We'll do more stuff here in the next tutorial
     }
 }
 
@@ -450,7 +590,9 @@ impl ApplicationHandler<State> for App {
             let document = window.document().unwrap_throw();
             let canvas = document.get_element_by_id(CANVAS_ID).unwrap_throw();
             let html_canvas_element = canvas.unchecked_into();
-            window_attributes = window_attributes.with_canvas(Some(html_canvas_element));
+            window_attributes = window_attributes
+                .with_canvas(Some(html_canvas_element))
+                .with_prevent_default(false);
         }
 
         let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
@@ -512,6 +654,47 @@ impl ApplicationHandler<State> for App {
             WindowEvent::RedrawRequested => {
                 state.render();
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                state.cursor = Some(position);
+                state.move_pointer(PointerId::Mouse, position);
+            }
+            WindowEvent::CursorLeft { .. } => {
+                state.cursor = None;
+                if matches!(state.pointer, Some((PointerId::Mouse, _))) {
+                    state.cancel_pointer();
+                }
+            }
+            WindowEvent::MouseInput {
+                state: button_state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if let Some(position) = state.cursor {
+                    if button_state.is_pressed() {
+                        state.begin_pointer(PointerId::Mouse, position);
+                    } else {
+                        state.end_pointer(PointerId::Mouse, position);
+                    }
+                }
+            }
+            WindowEvent::Touch(touch) => {
+                let pointer = PointerId::Touch(touch.id);
+                match touch.phase {
+                    TouchPhase::Started => state.begin_pointer(pointer, touch.location),
+                    TouchPhase::Moved => state.move_pointer(pointer, touch.location),
+                    TouchPhase::Ended => state.end_pointer(pointer, touch.location),
+                    TouchPhase::Cancelled => {
+                        if state
+                            .pointer
+                            .as_ref()
+                            .is_some_and(|(active, _)| *active == pointer)
+                        {
+                            state.cancel_pointer();
+                        }
+                    }
+                }
+            }
+            WindowEvent::Focused(false) => state.cancel_pointer(),
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {

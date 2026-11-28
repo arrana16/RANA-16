@@ -1,0 +1,165 @@
+use std::{f32::consts::PI, time::Duration};
+
+use glam::{
+    Mat4, Vec2, Vec3,
+    camera::rh::{proj::directx::perspective, view::look_at_mat4},
+};
+use web_time::Instant;
+
+const DRAG_THRESHOLD: f32 = 6.0;
+const MAX_PITCH: f32 = PI / 6.0;
+const RETURN_DURATION: Duration = Duration::from_millis(200);
+
+pub(crate) struct OrbitCamera {
+    target: Vec3,
+    radius: f32,
+    angles: Vec2,
+    returning: Option<(Vec2, Instant)>,
+}
+
+impl OrbitCamera {
+    pub(crate) fn new(min: Vec3, max: Vec3) -> Self {
+        Self {
+            target: (min + max) * 0.5,
+            radius: (max - min).length() * 0.5,
+            angles: Vec2::ZERO,
+            returning: None,
+        }
+    }
+
+    pub(crate) fn view_projection(&self, viewport: Vec2) -> Mat4 {
+        let aspect = viewport.x / viewport.y;
+        let half_vertical_fov = 17.5_f32.to_radians();
+        let half_horizontal_fov = (half_vertical_fov.tan() * aspect).atan();
+        let limiting_half_fov = half_vertical_fov.min(half_horizontal_fov);
+        let distance = 1.1 * self.radius / limiting_half_fov.sin();
+        let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
+        let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
+        let direction = Vec3::new(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
+        let view = look_at_mat4(self.target + direction * distance, self.target, Vec3::Y);
+        let projection = perspective(
+            2.0 * half_vertical_fov,
+            aspect,
+            distance - 1.2 * self.radius,
+            distance + 1.2 * self.radius,
+        );
+        projection * view
+    }
+
+    pub(crate) fn interrupt_return(&mut self) {
+        self.returning = None;
+    }
+
+    pub(crate) fn orbit(&mut self, delta: Vec2, viewport: Vec2) {
+        self.angles.x = (self.angles.x - delta.x * 2.0 * PI / viewport.x).clamp(-PI, PI);
+        self.angles.y =
+            (self.angles.y + delta.y * 3.0 * MAX_PITCH / viewport.y).clamp(-MAX_PITCH, MAX_PITCH);
+    }
+
+    pub(crate) fn return_to_front(&mut self, now: Instant) {
+        if self.angles != Vec2::ZERO {
+            self.returning = Some((self.angles, now));
+        }
+    }
+
+    pub(crate) fn advance(&mut self, now: Instant) -> bool {
+        let Some((from, start)) = self.returning else {
+            return false;
+        };
+        let progress = now.duration_since(start).as_secs_f32() / RETURN_DURATION.as_secs_f32();
+        if progress >= 1.0 {
+            self.angles = Vec2::ZERO;
+            self.returning = None;
+            return false;
+        }
+        self.angles = from * (1.0 - progress).powi(3);
+        true
+    }
+}
+
+pub(crate) struct OrbitDrag {
+    last_position: Vec2,
+    dragged: bool,
+}
+
+impl OrbitDrag {
+    pub(crate) fn new(position: Vec2) -> Self {
+        Self {
+            last_position: position,
+            dragged: false,
+        }
+    }
+
+    pub(crate) fn moved_to(&mut self, position: Vec2) -> Option<Vec2> {
+        let delta = position - self.last_position;
+        if self.dragged {
+            self.last_position = position;
+            return Some(delta);
+        }
+
+        let distance = delta.length();
+        if distance <= DRAG_THRESHOLD {
+            return None;
+        }
+        self.last_position = position;
+        self.dragged = true;
+        Some(delta * ((distance - DRAG_THRESHOLD) / distance))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn centers_and_fits_the_device_throughout_the_orbit() {
+        let min = Vec3::new(-60.0, -82.5, -22.0);
+        let max = Vec3::new(60.0, 82.5, 3.0);
+        let mut camera = OrbitCamera::new(min, max);
+        for viewport in [Vec2::new(960.0, 540.0), Vec2::new(320.0, 400.0)] {
+            for yaw in [0.0, PI / 2.0, -PI, PI] {
+                for pitch in [0.0, MAX_PITCH, -MAX_PITCH] {
+                    camera.angles = Vec2::new(yaw, pitch);
+                    let projection = camera.view_projection(viewport);
+                    let center = projection.project_point3((min + max) * 0.5);
+                    assert!(center.truncate().length() < 1e-5);
+                    for x in [min.x, max.x] {
+                        for y in [min.y, max.y] {
+                            for z in [min.z, max.z] {
+                                let corner = projection.project_point3(Vec3::new(x, y, z));
+                                assert!(corner.truncate().abs().max_element() < 1.0);
+                                assert!((0.0..=1.0).contains(&corner.z));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clamps_the_orbit_and_returns_to_front_in_200_ms() {
+        let mut camera = OrbitCamera::new(-Vec3::ONE, Vec3::ONE);
+        camera.orbit(Vec2::splat(1000.0), Vec2::splat(100.0));
+        assert_eq!(camera.angles, Vec2::new(-PI, MAX_PITCH));
+        let start = Instant::now();
+        camera.return_to_front(start);
+        assert!(camera.advance(start + RETURN_DURATION / 2));
+        assert_eq!(camera.angles, Vec2::new(-PI, MAX_PITCH) * 0.125);
+        camera.interrupt_return();
+        assert!(!camera.advance(start + RETURN_DURATION));
+        assert_ne!(camera.angles, Vec2::ZERO);
+        camera.return_to_front(start);
+        assert!(!camera.advance(start + RETURN_DURATION));
+        assert_eq!(camera.angles, Vec2::ZERO);
+    }
+
+    #[test]
+    fn drag_starts_after_six_logical_pixels_and_stays_a_drag() {
+        let mut drag = OrbitDrag::new(Vec2::ZERO);
+        assert_eq!(drag.moved_to(Vec2::new(4.0, 4.0)), None);
+        assert_eq!(drag.moved_to(Vec2::new(6.0, 0.0)), None);
+        assert_eq!(drag.moved_to(Vec2::new(8.0, 0.0)), Some(Vec2::X * 2.0));
+        assert_eq!(drag.moved_to(Vec2::ZERO), Some(Vec2::NEG_X * 8.0));
+    }
+}
