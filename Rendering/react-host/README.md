@@ -35,3 +35,6 @@ For a continuous motion check, use `?inspection=orbit`. The device makes one
 
 For closer inspection, add `&inspection_zoom=1.5` to an inspection URL. The
 scale is limited to 1–1.8; the frame may intentionally crop the device.
+
+For compatibility checks, add `&backend=webgl` to an inspection URL to force
+WebGL instead of the browser's preferred WebGPU backend.

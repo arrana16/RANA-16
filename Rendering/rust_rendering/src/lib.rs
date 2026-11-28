@@ -134,15 +134,36 @@ impl State {
             .split('&')
             .any(|p| p == "inspection=orbit");
 
-        let instance = wgpu::Instance::default();
+        #[allow(unused_mut)]
+        let mut instance_options = wgpu::InstanceDescriptor::new_without_display_handle();
+        // A diagnostic override makes the WebGL fallback reproducible in a
+        // browser that also supports WebGPU.
+        #[cfg(target_arch = "wasm32")]
+        if query
+            .trim_start_matches('?')
+            .split('&')
+            .any(|p| p == "backend=webgl")
+        {
+            instance_options.backends = wgpu::Backends::GL;
+        }
+        let instance = wgpu::Instance::new(instance_options);
         let surface = instance.create_surface(Arc::clone(&window))?;
         let options = wgpu::RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()
         };
         let adapter = instance.request_adapter(&options).await?;
+        let required_limits = if adapter.get_info().backend == wgpu::Backend::Gl {
+            // WebGL has no compute support, unlike the default WebGPU limits.
+            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())
+        } else {
+            wgpu::Limits::default()
+        };
         let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor::default())
+            .request_device(&wgpu::DeviceDescriptor {
+                required_limits,
+                ..Default::default()
+            })
             .await?;
 
         let source = include_str!("triangle.wgsl");
