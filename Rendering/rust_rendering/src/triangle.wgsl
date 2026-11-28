@@ -206,6 +206,25 @@ fn glass_studio(position: vec3<f32>, reflection: vec3<f32>, roughness: f32) -> f
     return 0.20 * strip + 0.025 * broad + 0.018 * side;
 }
 
+// The key shadow map also identifies nearby blockers. Only shallow separations
+// contribute here: distant cast shadows must not darken the environment fill.
+fn contact_shadow(uv: vec2<f32>, receiver_depth: f32) -> f32 {
+    let texel = 1.0 / vec2<f32>(textureDimensions(shadow_map));
+    let near_depth = receiver_depth - 0.25 / (2.0 * LIGHT_HALF_EXTENT);
+    let far_depth = receiver_depth - 3.0 / (2.0 * LIGHT_HALF_EXTENT);
+    var occlusion = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let sample_uv = uv + vec2<f32>(f32(x), f32(y)) * texel * 2.0;
+            let near_visibility = textureSampleCompare(shadow_map, shadow_sampler, sample_uv, near_depth);
+            let far_visibility = textureSampleCompare(shadow_map, shadow_sampler, sample_uv, far_depth);
+            occlusion += max(far_visibility - near_visibility, 0.0);
+        }
+    }
+    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && receiver_depth >= 0.0 && receiver_depth <= 1.0;
+    return select(0.0, occlusion / 9.0, inside);
+}
+
 // GGX microfacet response for the directional key, shared by metals and
 // dielectrics. The broad studio cards above provide the surrounding fill.
 fn key_specular(normal: vec3<f32>, view: vec3<f32>, light: vec3<f32>, f0: vec3<f32>, roughness: f32) -> vec3<f32> {
@@ -274,8 +293,10 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);
     let gloss = input.finish.w * (glass_studio(input.position, reflection, roughness) + 0.10 * edge_gloss * environment);
     let key_highlight = key_specular(normal, view, normalize(camera.light_direction.xyz), reflectance, roughness) * (0.22 * visibility);
+    let contact = contact_shadow(shadow_uv, input.light_position.z);
+    let ambient_visibility = 1.0 - 0.30 * contact;
     let substrate = body * (1.0 - 0.43 * input.finish.w) + reflected;
-    return output_color(vec4<f32>(substrate + key_highlight + vec3<f32>(gloss), input.color.a));
+    return output_color(vec4<f32>((substrate + vec3<f32>(gloss)) * ambient_visibility + key_highlight, input.color.a));
 }
 
 @vertex
