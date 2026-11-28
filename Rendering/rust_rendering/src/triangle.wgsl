@@ -1,7 +1,10 @@
-const LIGHT_DIRECTION: vec3<f32> = vec3<f32>(-0.5, 0.75, 1.0);
 const LIGHT_HALF_EXTENT: f32 = 110.0;
 
-@group(0) @binding(0) var<uniform> view_projection: mat4x4<f32>;
+struct Camera {
+    view_projection: mat4x4<f32>,
+    light_direction: vec4<f32>,
+}
+@group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var shadow_map: texture_depth_2d;
 @group(1) @binding(1) var shadow_sampler: sampler_comparison;
 @group(1) @binding(2) var screen_texture: texture_2d<f32>;
@@ -36,7 +39,7 @@ fn output_color(color: vec4<f32>) -> vec4<f32> {
 }
 
 fn project_from_light(point: vec3<f32>) -> vec3<f32> {
-    let toward_light = normalize(LIGHT_DIRECTION);
+    let toward_light = normalize(camera.light_direction.xyz);
     let light_right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), toward_light));
     let light_up = cross(toward_light, light_right);
 
@@ -58,7 +61,7 @@ fn shade_directional(
     light_position: vec3<f32>,
 ) -> vec3<f32> {
     let normal = normalize(surface_normal);
-    let toward_light = normalize(LIGHT_DIRECTION);
+    let toward_light = normalize(camera.light_direction.xyz);
     let diffuse = max(dot(normal, toward_light), 0.0);
 
     // Convert the light's clip coordinates to texture coordinates with a top-left origin.
@@ -90,7 +93,7 @@ fn project_front(
     @location(1) color: vec4<f32>,
     @location(2) normal: vec3<f32>,
 ) -> VertexOutput {
-    let clip_position = view_projection * vec4<f32>(position, 1.0);
+    let clip_position = camera.view_projection * vec4<f32>(position, 1.0);
     return VertexOutput(clip_position, color, normal, project_from_light(position));
 }
 
@@ -101,7 +104,7 @@ struct ScreenOutput {
 
 @vertex
 fn screen_vertex(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>) -> ScreenOutput {
-    return ScreenOutput(view_projection * vec4<f32>(position, 1.0), uv);
+    return ScreenOutput(camera.view_projection * vec4<f32>(position, 1.0), uv);
 }
 
 @fragment

@@ -185,18 +185,18 @@ impl State {
             label: Some("Camera layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(64),
+                    min_binding_size: wgpu::BufferSize::new(80),
                 },
                 count: None,
             }],
         });
         let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Camera view projection"),
-            size: 64,
+            size: 80,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -291,9 +291,15 @@ impl State {
                 },
             ],
         });
+        let shadow_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Shadow pipeline layout"),
+                bind_group_layouts: &[Some(&camera_layout)],
+                ..Default::default()
+            });
         let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("RANA-16 shadow depth pipeline"),
-            layout: None,
+            layout: Some(&shadow_pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("shadow_vertex"),
@@ -494,11 +500,14 @@ impl State {
         if self.camera.advance(Instant::now()) {
             self.window.request_redraw();
         }
-        let view_projection = self.camera.view_projection(self.viewport()).to_cols_array();
+        let mut camera_uniform = [0.0_f32; 20];
+        camera_uniform[..16]
+            .copy_from_slice(&self.camera.view_projection(self.viewport()).to_cols_array());
+        camera_uniform[16..19].copy_from_slice(&self.camera.light_direction().to_array());
         self.queue.write_buffer(
             &self.camera_buffer,
             0,
-            bytemuck::cast_slice(&view_projection),
+            bytemuck::cast_slice(&camera_uniform),
         );
 
         let frame = match self.surface.get_current_texture() {
@@ -535,6 +544,7 @@ impl State {
             });
 
             pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.camera_bind_group, &[]);
             pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..self.index_count, 0, 0..1);
