@@ -85,12 +85,20 @@ impl State {
         let mesh = DeviceMesh::load()?;
         let index_count = u32::try_from(mesh.indices.len())?;
         let screen_bounds = mesh.screen.bounds();
-        let camera = OrbitCamera::new(
+        #[allow(unused_mut)]
+        let mut camera = OrbitCamera::new(
             mesh.bounds.0,
             mesh.bounds.1,
             screen_bounds.0,
             screen_bounds.1,
         );
+        #[cfg(target_arch = "wasm32")]
+        if let Some(query) = web_sys::window().and_then(|window| window.location().search().ok()) {
+            if let Some(view) = query.trim_start_matches('?').split('&')
+                .find_map(|parameter| parameter.strip_prefix("inspection=")) {
+                camera.inspection_view(view);
+            }
+        }
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(Arc::clone(&window))?;

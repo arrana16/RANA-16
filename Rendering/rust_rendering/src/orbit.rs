@@ -26,6 +26,19 @@ pub(crate) struct OrbitCamera {
 }
 
 impl OrbitCamera {
+    // Stable camera positions for screenshot comparisons. Normal interaction is unchanged.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn inspection_view(&mut self, view: &str) {
+        self.angles = match view {
+            "front" => Vec2::ZERO,
+            "front-angle" => Vec2::new(-0.65, 0.22),
+            "side" => Vec2::new(-1.35, 0.15),
+            "rear-angle" => Vec2::new(2.55, 0.18),
+            "rear" => Vec2::new(PI, 0.0),
+            _ => return,
+        };
+    }
+
     pub(crate) fn background_plane(&self) -> [f32; 4] {
         let (sin_yaw, cos_yaw) = self.angles.x.sin_cos();
         let (sin_pitch, cos_pitch) = self.angles.y.sin_cos();
