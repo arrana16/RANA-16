@@ -167,24 +167,25 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     );
 
     // Object-space grain follows the case. Fade the finer detail before it can shimmer.
-    let grain_position = input.position * vec3<f32>(2.8, 4.7, 3.4);
+    let grain_position = input.position * 5.2;
     let footprint = max(length(dpdx(grain_position)), length(dpdy(grain_position)));
     var grain = 0.0;
     if input.finish.z > 0.0 {
-        grain = aluminum_grain(grain_position) * (1.0 - smoothstep(0.60, 1.55, footprint));
+        grain = aluminum_grain(grain_position) * (1.0 - smoothstep(0.72, 1.85, footprint));
     }
     let metallic = input.finish.x;
-    let roughness = clamp(input.finish.y + grain * 0.28, 0.06, 1.0);
+    let roughness = clamp(input.finish.y + grain * 0.10, 0.06, 1.0);
     let base = input.color.rgb;
     let reflectance = mix(vec3<f32>(0.04), base, metallic);
     let fresnel = reflectance + (1.0 - reflectance) * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
     let reflection = reflect(-view, normal);
     let environment = studio_reflection(reflection, roughness);
-    // A broad frontal reflector lifts the satin aluminum without flattening its edges.
-    let frontal_panel = max(dot(reflection, camera.background_plane.xyz), 0.0);
+    // Offset the broad reflector toward the key to give the satin face a soft falloff.
+    let panel_direction = normalize(mix(camera.background_plane.xyz, camera.light_direction.xyz, 0.32));
+    let frontal_panel = max(dot(reflection, panel_direction), 0.0);
     let aluminum_fill = 0.48 * frontal_panel * frontal_panel * input.finish.z;
     let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
-    let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.15 * grain);
+    let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.045 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
     let gloss_highlight = strip_light_reflection(reflection);
     let edge_gloss = pow(1.0 - max(dot(normal, view), 0.0), 4.0);

@@ -44,7 +44,7 @@ impl DeviceMesh {
             let pbr = material.pbr_metallic_roughness();
             let [r, g, b, a] = pbr.base_color_factor();
             let [metallic, roughness, grain, gloss] = match name {
-                "Aluminum_-_Satin" => [1.0, 0.42, 1.0, 0.0],
+                "Aluminum_-_Satin" => [1.0, 0.39, 1.0, 0.0],
                 "Steel_-_Satin" => [1.0, 0.44, 0.0, 0.0],
                 "Gold_-_Polished" => [1.0, 0.24, 0.0, 0.0],
                 "Glass_Dark" => [0.0, 0.10, 0.0, 1.0],
