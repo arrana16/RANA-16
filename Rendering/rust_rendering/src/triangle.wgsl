@@ -160,8 +160,13 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let base = input.color.rgb;
     let reflectance = mix(vec3<f32>(0.04), base, metallic);
     let fresnel = reflectance + (1.0 - reflectance) * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
-    let environment = studio_reflection(reflect(-view, normal), roughness);
-    let reflected = fresnel * environment * (0.68 + 0.32 * visibility) * (1.0 + 0.15 * grain);
+    let reflection = reflect(-view, normal);
+    let environment = studio_reflection(reflection, roughness);
+    // A broad frontal reflector lifts the satin aluminum without flattening its edges.
+    let frontal_panel = max(dot(reflection, camera.background_plane.xyz), 0.0);
+    let aluminum_fill = 0.48 * frontal_panel * frontal_panel * input.finish.z;
+    let reflected_light = environment + max(1.0 - environment, 0.0) * aluminum_fill;
+    let reflected = fresnel * reflected_light * (0.68 + 0.32 * visibility) * (1.0 + 0.15 * grain);
     let body = base * (1.0 - metallic) * (0.30 + 0.57 * diffuse * visibility);
     return output_color(vec4<f32>(body + reflected, input.color.a));
 }
