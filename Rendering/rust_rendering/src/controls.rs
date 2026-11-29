@@ -80,6 +80,7 @@ pub(crate) fn control_transform(control: usize, amount: f32, slider: f32) -> Mat
     match control {
         SLIDER => Mat4::from_translation(Vec3::Y * slider_offset(slider)),
         0..=3 => Mat4::from_translation(Vec3::NEG_Z * (2.8 * amount)),
+        4..=10 => Mat4::from_translation(Vec3::NEG_Z * (0.35 * amount)),
         _ => Mat4::from_translation(Vec3::NEG_Z * amount),
     }
 }
