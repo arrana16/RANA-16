@@ -39,17 +39,51 @@ scale is limited to 1–1.8; the frame may intentionally crop the device.
 For compatibility checks, add `&backend=webgl` to an inspection URL to force
 WebGL instead of the browser's preferred WebGPU backend.
 
-## HTML screen example
+## Projected HTML screen
 
-The device displays a small React website with Home, About, and Projects pages.
-Click the screen to zoom in and use its navigation. Scroll the About page to
-see its formatted article. Use the arrow in the screen's top bar or Escape to
-zoom out, then drag the device to orbit it.
+The React desktop is projected onto the device screen using the same camera
+matrix as the Rust renderer. Click the screen to zoom in and interact; press
+Escape or click outside the screen to zoom back out. The HTML layer is
+composited over the 3D canvas. A transparent screen-aligned glass treatment
+adds highlights and inset shading while preserving interaction; it is not the
+renderer’s physical glass shader and does not provide per-pixel depth occlusion. Physical device controls are not yet
+connected to the desktop navigation.
 
-The website is a live HTML layer projected onto the screen using the same
-camera matrix as the Rust renderer. Its layout and SVG icons live in
-`src/DevicePage.jsx` and `src/styles.css`. The projected HTML is interactive
-when zoomed in. React currently owns its page state. This example does not yet
-connect the device's physical buttons to website navigation. The HTML layer is
-composited over the 3D canvas, so it does not receive the glass shader's
-reflections or per-pixel depth occlusion.
+## Personal desktop content
+
+The projected screen opens the Aqua desktop with About, Projects, Resume, and
+Photos. Escape returns to the device view. The résumé uses `public/assets/resume.pdf` and a rendered preview image at
+`public/assets/resume-preview.png`. When replacing the PDF, regenerate the
+preview with `pdftoppm -f 1 -l 1 -r 150 -png -singlefile public/assets/resume.pdf public/assets/resume-preview`.
+
+### Adding a project
+
+Create a `.md` file in `src/projects`. Vite discovers it at build time; no
+component changes are needed. Each file begins with YAML front matter:
+
+```md
+---
+title: "Project name"
+description: "A short preview."
+category: "Software"
+repository: "https://github.com/example/project"
+image: "/assets/project-cover.jpg"
+---
+
+Write the project story in **Markdown**. [Links](https://example.com), lists,
+headings, code blocks, and images are supported.
+```
+
+`image` is optional and can also be an HTTPS URL. Markdown is rendered and
+sanitized in the browser. The initial entries are provisional summaries from
+public GitHub repository metadata and READMEs, so edit them as desired. Rebuild
+or restart the dev server after adding files.
+
+### Adding gallery places
+
+The `places` array in `src/gallery-data.js` holds each placeholder
+location, region, map position, image URL, caption, and note. Add an entry with a
+unique `id`; region filters and previous/next navigation derive from the array.
+Map `x` and `y` are percentages on the included world map. `photo` can be a
+local asset or a public HTTPS URL, including an R2 public URL. The current
+photos and locations are samples, not a record of travel.

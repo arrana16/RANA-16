@@ -53,6 +53,24 @@ struct PointerGesture {
     started_on_screen: bool,
 }
 
+// Only an intentional click changes focus: drags still orbit the device.
+fn click_focus_target(
+    focused: bool,
+    started_on_screen: bool,
+    ended_on_screen: bool,
+    dragged: bool,
+) -> Option<bool> {
+    if dragged {
+        None
+    } else if !focused && started_on_screen && ended_on_screen {
+        Some(true)
+    } else if focused && !started_on_screen && !ended_on_screen {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 pub struct State {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -173,10 +191,26 @@ impl State {
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let size = surface_size(&window);
-        let config = surface
+        #[allow(unused_mut)]
+        let mut config = surface
             .get_default_config(&adapter, size.width, size.height)
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
-        // Match the host's off-white background on both linear and sRGB surfaces.
+        // The web host supplies the backdrop. Premultiplied alpha keeps the
+        // rendered device and its translucent cast shadow composited over it.
+        #[cfg(target_arch = "wasm32")]
+        let transparent_background = {
+            if adapter.get_info().backend == wgpu::Backend::BrowserWebGpu {
+                // wgpu's web backend accepts this mode even though its capability
+                // list currently reports only opaque. WebGL's context is already
+                // created with a premultiplied alpha channel.
+                config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
+            }
+            true
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let transparent_background = false;
+
+        // Retain the neutral background if a surface cannot composite alpha.
         let background_channel = |value: u8| {
             let srgb = f64::from(value) / 255.0;
             if config.format.is_srgb() {
@@ -185,11 +219,15 @@ impl State {
                 srgb
             }
         };
-        let background = wgpu::Color {
-            r: background_channel(230),
-            g: background_channel(228),
-            b: background_channel(222),
-            a: 1.0,
+        let background = if transparent_background {
+            wgpu::Color::TRANSPARENT
+        } else {
+            wgpu::Color {
+                r: background_channel(230),
+                g: background_channel(228),
+                b: background_channel(222),
+                a: 1.0,
+            }
         };
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -592,17 +630,21 @@ impl State {
     fn end_pointer(&mut self, pointer: PointerId, position: PhysicalPosition<f64>) {
         if self.has_pointer(pointer) {
             self.move_pointer(pointer, position);
-            let zoom = self.pointer.as_ref().is_some_and(|gesture| {
-                !self.camera.is_focused()
-                    && gesture.started_on_screen
-                    && !gesture.drag.has_dragged()
-            }) && self.hits_screen(position);
+            let ended_on_screen = self.hits_screen(position);
+            let focus_target = self.pointer.as_ref().and_then(|gesture| {
+                click_focus_target(
+                    self.camera.is_focused(),
+                    gesture.started_on_screen,
+                    ended_on_screen,
+                    gesture.drag.has_dragged(),
+                )
+            });
             if self.screen.is_pressed() {
                 self.screen.activate();
             }
             self.cancel_pointer();
-            if zoom {
-                self.camera.set_focused(true, Instant::now());
+            if let Some(focused) = focus_target {
+                self.camera.set_focused(focused, Instant::now());
                 self.window.request_redraw();
             }
         }
@@ -1048,4 +1090,21 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     run().unwrap_throw();
 
     Ok(())
+}
+
+#[cfg(test)]
+mod interaction_tests {
+    use super::click_focus_target;
+
+    #[test]
+    fn clicks_change_focus_only_when_they_start_and_end_on_the_same_side() {
+        assert_eq!(click_focus_target(false, true, true, false), Some(true));
+        assert_eq!(click_focus_target(true, false, false, false), Some(false));
+        assert_eq!(click_focus_target(true, true, true, false), None);
+        assert_eq!(click_focus_target(false, false, false, false), None);
+        assert_eq!(click_focus_target(true, false, true, false), None);
+        assert_eq!(click_focus_target(true, true, false, false), None);
+        assert_eq!(click_focus_target(true, false, false, true), None);
+        assert_eq!(click_focus_target(false, true, true, true), None);
+    }
 }
