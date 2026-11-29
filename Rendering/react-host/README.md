@@ -47,7 +47,8 @@ Escape or click outside the screen to zoom back out. The HTML layer is
 composited over the 3D canvas. A transparent screen-aligned glass treatment
 adds highlights and inset shading while preserving interaction; it is not the
 renderer’s physical glass shader and does not provide per-pixel depth occlusion. In the full-device view, press and hold the modeled controls to see them move.
-The four numbered buttons select About, Projects, Resume, and Photos.
+The four numbered buttons select About, Projects, Resume, and Photos. Drag the
+slider to adjust screen brightness; it starts in the middle of its range.
 
 Each control emits a `rana-control` CustomEvent on the canvas on press and
 release. Listen for `event.detail.control` and `event.detail.pressed` to use
@@ -62,7 +63,10 @@ document.getElementById('canvas').addEventListener('rana-control', event => {
 
 Control names are `up`, `left`, `down`, `right`, `enter`, `button-1` through
 `button-4`, `back`, `toggle`, `slider`, `l1`, `l2`, `r1`, `r2`, and `top`.
-A cancelled gesture emits a release as well. The control-triangle map is
+A cancelled gesture emits a release as well. Slider changes emit a `rana-slider`
+CustomEvent on the canvas, with a normalized `event.detail.value` from 0 (bottom)
+to 1 (top). The slider also emits the usual `rana-control` press and release.
+The control-triangle map is
 created from the named groups in the source OBJ and the rendered GLB. After
 changing either asset, regenerate it from the repository root with
 `python3 Rendering/rust_rendering/tools/generate_control_map.py` and verify

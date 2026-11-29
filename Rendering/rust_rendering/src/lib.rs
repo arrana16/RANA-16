@@ -1,3 +1,4 @@
+mod controls;
 mod mesh;
 mod orbit;
 mod screen;
@@ -52,6 +53,7 @@ struct PointerGesture {
     started_on_button: bool,
     started_on_screen: bool,
     control: Option<usize>,
+    slider_grab: f32,
 }
 
 // Only an intentional click changes focus: drags still orbit the device.
@@ -94,6 +96,9 @@ pub struct State {
     screen: DeviceScreen,
     screen_key: Option<KeyCode>,
     controls: Vec<ControlMesh>,
+    control_animations: Vec<controls::PressAnimation>,
+    slider_value: f32,
+    control_amounts: Vec<f32>,
     hit_triangles: Vec<([glam::Vec3; 3], Option<usize>)>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
@@ -505,6 +510,11 @@ impl State {
             screen,
             screen_key: None,
             controls: mesh.controls,
+            control_animations: (0..CONTROL_NAMES.len())
+                .map(|_| controls::PressAnimation::default())
+                .collect(),
+            slider_value: 0.5,
+            control_amounts: vec![0.0; CONTROL_NAMES.len()],
             hit_triangles: mesh.hit_triangles,
             vertex_buffer,
             index_buffer,
@@ -517,6 +527,7 @@ impl State {
             benchmark_frames: 0,
         };
         info!("Shadow map size: {:?}", state.shadow_view.texture().size());
+        state.update_control_geometry(controls::SLIDER, 0.0);
         state.resize(size.width, size.height);
 
         log::info!("adapter: {:?}", adapter);
@@ -609,12 +620,20 @@ impl State {
         };
         let started_on_screen = self.hits_screen(position);
         let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
+        let slider_grab = if control == Some(controls::SLIDER) {
+            self.pointer_front(position)
+                .map(|point| point.y - (-65.0 + controls::slider_offset(self.slider_value)))
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
         self.pointer = Some(PointerGesture {
             id: pointer,
             drag: OrbitDrag::new(self.logical_position(position)),
             started_on_button,
             started_on_screen,
             control,
+            slider_grab,
         });
         if let Some(control) = control {
             self.set_control_pressed(control, true);
@@ -631,7 +650,13 @@ impl State {
         else {
             return;
         };
-        if gesture.control.is_some() {
+        if let Some(control) = gesture.control {
+            let slider_grab = gesture.slider_grab;
+            if control == controls::SLIDER {
+                if let Some(point) = self.pointer_front(position) {
+                    self.set_slider_value(controls::slider_value(point.y - slider_grab));
+                }
+            }
             return;
         }
         if let Some(delta) = gesture.drag.moved_to(logical_position) {
@@ -701,7 +726,14 @@ impl State {
         self.hit_triangles
             .iter()
             .filter_map(|(triangle, control)| {
-                screen::ray_distance(near, direction, *triangle)
+                let triangle = if *control == Some(controls::SLIDER) {
+                    triangle.map(|point| {
+                        point + glam::Vec3::Y * controls::slider_offset(self.slider_value)
+                    })
+                } else {
+                    *triangle
+                };
+                screen::ray_distance(near, direction, triangle)
                     .filter(|distance| *distance <= (far - near).length())
                     .map(|distance| (distance, *control))
             })
@@ -709,32 +741,81 @@ impl State {
             .and_then(|(_, control)| control)
     }
 
-    fn set_control_pressed(&mut self, control: usize, pressed: bool) {
+    fn pointer_front(&self, position: PhysicalPosition<f64>) -> Option<glam::Vec3> {
+        let viewport = self.viewport();
+        controls::pointer_on_front(
+            self.camera.view_projection(viewport),
+            viewport,
+            Vec2::new(position.x as f32, position.y as f32),
+        )
+    }
+
+    fn update_control_geometry(&self, control: usize, amount: f32) {
         let mesh = &self.controls[control];
+        let transform = controls::control_transform(control, amount, self.slider_value);
         let mut vertices = mesh.vertices.clone();
-        if pressed {
-            for vertex in &mut vertices {
-                vertex[2] -= 1.0;
-            }
+        for vertex in &mut vertices {
+            let point =
+                transform.transform_point3(glam::Vec3::new(vertex[0], vertex[1], vertex[2]));
+            let normal =
+                transform.transform_vector3(glam::Vec3::new(vertex[7], vertex[8], vertex[9]));
+            vertex[0..3].copy_from_slice(&point.to_array());
+            vertex[7..10].copy_from_slice(&normal.to_array());
         }
         self.queue.write_buffer(
             &self.vertex_buffer,
             mesh.offset,
             bytemuck::cast_slice(&vertices),
         );
+    }
+
+    fn animate_controls(&mut self, now: Instant) {
+        for control in 0..self.control_animations.len() {
+            if control == controls::SLIDER {
+                continue;
+            }
+            let (amount, active) = self.control_animations[control].sample(now);
+            if (self.control_amounts[control] - amount).abs() > 0.00001 {
+                self.control_amounts[control] = amount;
+                self.update_control_geometry(control, amount);
+            }
+            if active {
+                self.window.request_redraw();
+            }
+        }
+    }
+
+    fn set_slider_value(&mut self, value: f32) {
+        if (self.slider_value - value).abs() < 0.0001 {
+            return;
+        }
+        self.slider_value = value;
+        self.update_control_geometry(controls::SLIDER, 0.0);
         self.window.request_redraw();
         #[cfg(target_arch = "wasm32")]
-        if let Some(canvas) = self.window.canvas() {
+        {
+            let detail = js_sys::Object::new();
+            let _ = js_sys::Reflect::set(&detail, &"value".into(), &value.into());
+            self.dispatch_control_event("rana-slider", &detail);
+        }
+    }
+
+    fn set_control_pressed(&mut self, control: usize, pressed: bool) {
+        if control != controls::SLIDER {
+            if pressed {
+                self.control_animations[control].press(Instant::now());
+            } else {
+                self.control_animations[control].release(Instant::now());
+            }
+        }
+        self.window.request_redraw();
+        #[cfg(target_arch = "wasm32")]
+        {
             let detail = js_sys::Object::new();
             let _ =
                 js_sys::Reflect::set(&detail, &"control".into(), &CONTROL_NAMES[control].into());
             let _ = js_sys::Reflect::set(&detail, &"pressed".into(), &pressed.into());
-            let init = web_sys::CustomEventInit::new();
-            init.set_detail(&detail);
-            if let Ok(event) = web_sys::CustomEvent::new_with_event_init_dict("rana-control", &init)
-            {
-                let _ = canvas.dispatch_event(&event);
-            }
+            self.dispatch_control_event("rana-control", &detail);
         }
         #[cfg(not(target_arch = "wasm32"))]
         log::info!(
@@ -742,6 +823,17 @@ impl State {
             CONTROL_NAMES[control],
             if pressed { "pressed" } else { "released" }
         );
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn dispatch_control_event(&self, name: &str, detail: &js_sys::Object) {
+        if let Some(canvas) = self.window.canvas() {
+            let init = web_sys::CustomEventInit::new();
+            init.set_detail(detail);
+            if let Ok(event) = web_sys::CustomEvent::new_with_event_init_dict(name, &init) {
+                let _ = canvas.dispatch_event(&event);
+            }
+        }
     }
 
     fn hits_screen_button(&self, position: PhysicalPosition<f64>) -> bool {
@@ -831,6 +923,7 @@ impl State {
     }
 
     pub fn render(&mut self) {
+        self.animate_controls(Instant::now());
         let Some(depth_view) = self.depth_view.as_ref() else {
             return;
         };
