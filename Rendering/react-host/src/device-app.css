@@ -8,6 +8,19 @@
 .menu-right { display:flex; align-items:center; gap:12px; font-size:10px; }
 .menu-right a { display:flex; }.menu-right img { width:12px; height:12px; }.battery { width:14px; height:8px; border:1px solid #3d5c60; border-radius:1px; position:relative; }.battery:before { content:''; position:absolute; inset:1px 3px 1px 1px; background:#3d5c60; }.battery:after { content:''; position:absolute; right:-3px; top:2px; height:3px; width:2px; background:#3d5c60; }.zoom-control { border:0; background:transparent; color:#3d5c60; padding:0; font-size:14px!important; }
 .app-window { margin:11px 12px 0; height:224px; flex:none; overflow:hidden; border:1px solid #526f73b3; border-radius:6px; box-shadow:0 4px 9px #001f2b4d; background:#f8f9f9; }
+/* A classic desktop-style window closes to its center, then reopens. */
+.app-window.closing { animation: window-close 180ms ease-in forwards; pointer-events: none; }
+.app-window.opening { animation: window-open 220ms ease-out both; pointer-events: none; }
+@keyframes window-close {
+  to { transform: scale(.04, .025); opacity: .2; }
+}
+@keyframes window-open {
+  from { transform: scale(.04, .025); opacity: .2; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-window.closing, .app-window.opening { animation-duration: .001ms; }
+}
 .titlebar { height:24px; display:flex; align-items:center; justify-content:center; position:relative; color:#424e52; background:linear-gradient(#fcfdfd,#e5e8e8 45%,#c3c9ca); border-bottom:1px solid #a1abad; }
 .small-button { border:1px solid #9baaac; background:linear-gradient(white,#d5ddde); border-radius:3px; color:#36545b; }.title-back { position:absolute; left:5px; top:2px; padding:2px 8px; font-size:10px!important; }
 .window-content { height:calc(100% - 24px); overflow:hidden; }

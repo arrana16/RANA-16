@@ -35,12 +35,34 @@ function Gallery() {
 function Resume() { return <div className="resume"><div className="resume-toolbar"><span>1 of 1</span><span>Fit width</span><span className="sample-label">SAMPLE PREVIEW</span></div><div className="resume-view"><aside><div>▤</div>1</aside><div className="resume-paper"><small>SAMPLE RESUME</small><h2>Abdur-Rahman Rana</h2><p>Computer Science · ML systems · HPC · HCI</p><hr/><b>EDUCATION</b><h3>Georgia Institute of Technology</h3><p>Currently studying Computer Science</p></div></div><div className="gallery-status"><span>PDF document · 1 page</span><span>Sample resume</span></div></div>; }
 export default function DevicePage() {
   const [page, setPage] = useState('about');
+  const [transition, setTransition] = useState({ phase: 'idle', target: null });
   const [selected, setSelected] = useState(0);
   const [detail, setDetail] = useState(false);
   const [now, setNow] = useState(new Date());
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(timer); }, []);
   const time = useMemo(() => now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), [now]);
   function zoomOut() { const canvas = document.getElementById('canvas'); canvas?.focus(); canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); canvas?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', code: 'Escape', bubbles: true })); }
-  function navigate(next) { setPage(next); setDetail(false); }
-  return <div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 personal desktop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); zoomOut(); } }}><div className="desktop"><header className="desktop-menu"><b>RANA—16</b><div className="menu-right"><a href="https://github.com/arrana16" target="_blank" rel="noreferrer" aria-label="GitHub"><img src={`${assets}github.svg`} alt=""/></a><a href="https://x.com/durrana16" target="_blank" rel="noreferrer" aria-label="X"><img src={`${assets}x.svg`} alt=""/></a><span>{time}</span><span className="battery" aria-label="Battery"/><button className="zoom-control" onClick={zoomOut} aria-label="Zoom out to device">↗</button></div></header><main className="app-window"><div className="titlebar">{page === 'projects' && detail && <button className="small-button title-back" onClick={() => setDetail(false)}>‹ &nbsp;Projects</button>}{page === 'about' ? 'About' : page === 'projects' ? detail ? projects[selected]?.title : 'Projects' : page === 'resume' ? 'Resume.pdf — Preview' : 'Photos — Atlas'}</div><div className="window-content">{page === 'about' ? <About/> : page === 'projects' ? <Projects {...{ selected, setSelected, detail, setDetail }}/> : page === 'resume' ? <Resume/> : <Gallery/>}</div></main><nav className="dock" aria-label="Desktop pages">{[['about','ABOUT'],['projects','PROJECTS'],['resume','RESUME'],['photos','PHOTOS']].map(([id,label]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav></div></div>;
+  function navigate(next) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPage(next);
+      setDetail(false);
+      setTransition({ phase: 'idle', target: null });
+    } else if (next !== page || transition.phase !== 'idle') {
+      // While the window is closing, the latest selection wins.
+      setTransition({ phase: 'closing', target: next });
+    } else {
+      setDetail(false);
+    }
+  }
+  function finishTransition(event) {
+    if (event.target !== event.currentTarget) return;
+    if (transition.phase === 'closing') {
+      setPage(transition.target);
+      setDetail(false);
+      setTransition({ phase: 'opening', target: null });
+    } else if (transition.phase === 'opening') {
+      setTransition({ phase: 'idle', target: null });
+    }
+  }
+  return <div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 personal desktop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); zoomOut(); } }}><div className="desktop"><header className="desktop-menu"><b>RANA—16</b><div className="menu-right"><a href="https://github.com/arrana16" target="_blank" rel="noreferrer" aria-label="GitHub"><img src={`${assets}github.svg`} alt=""/></a><a href="https://x.com/durrana16" target="_blank" rel="noreferrer" aria-label="X"><img src={`${assets}x.svg`} alt=""/></a><span>{time}</span><span className="battery" aria-label="Battery"/><button className="zoom-control" onClick={zoomOut} aria-label="Zoom out to device">↗</button></div></header><main className={`app-window ${transition.phase}`} onAnimationEnd={finishTransition} aria-busy={transition.phase !== 'idle'}><div className="titlebar">{page === 'projects' && detail && <button className="small-button title-back" onClick={() => setDetail(false)}>‹ &nbsp;Projects</button>}{page === 'about' ? 'About' : page === 'projects' ? detail ? projects[selected]?.title : 'Projects' : page === 'resume' ? 'Resume.pdf — Preview' : 'Photos — Atlas'}</div><div className="window-content">{page === 'about' ? <About/> : page === 'projects' ? <Projects {...{ selected, setSelected, detail, setDetail }}/> : page === 'resume' ? <Resume/> : <Gallery/>}</div></main><nav className="dock" aria-label="Desktop pages">{[['about','ABOUT'],['projects','PROJECTS'],['resume','RESUME'],['photos','PHOTOS']].map(([id,label]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav></div></div>;
 }
