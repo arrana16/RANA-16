@@ -619,11 +619,7 @@ impl State {
         }
         self.camera.interrupt_return();
         self.screen_key = None;
-        let control = if !self.camera.is_focused() {
-            self.hit_control(position)
-        } else {
-            None
-        };
+        let control = self.hit_control(position);
         let started_outside = self.hit_device(position).is_none();
         let started_on_screen = self.hits_screen(position);
         let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
@@ -647,7 +643,7 @@ impl State {
             started_outside,
         });
         if let Some(control) = control {
-            if control != controls::SLIDER {
+            if control != controls::SLIDER && !self.camera.is_focused() {
                 self.camera.set_controls_view(true, Instant::now());
             }
             self.set_control_pressed(control, true, false);
@@ -719,8 +715,18 @@ impl State {
             if self.screen.is_pressed() {
                 self.screen.activate();
             }
+            let exit_with_top = self.pointer.as_ref().is_some_and(|gesture| {
+                gesture.control == Some(controls::TOP)
+                    && self.hit_control(position) == Some(controls::TOP)
+            });
             self.finish_pointer(true);
-            if body_tap || slider_gesture {
+            if exit_with_top {
+                let now = Instant::now();
+                self.camera.set_controls_view(false, now);
+                self.camera.set_focused(false, now);
+                self.window.request_redraw();
+            }
+            if body_tap || (slider_gesture && !self.camera.is_focused()) {
                 let now = Instant::now();
                 if self.camera.is_focused() {
                     self.camera.set_focused(false, now);

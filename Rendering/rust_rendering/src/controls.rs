@@ -2,6 +2,7 @@ use glam::{Mat4, Vec2, Vec3};
 use web_time::Instant;
 
 pub(crate) const SLIDER: usize = 11;
+pub(crate) const TOP: usize = 16;
 const SLIDER_BOTTOM: f32 = -65.0;
 // Keep the knob center one radius inside the rounded top of the track.
 const SLIDER_TOP: f32 = -25.0;

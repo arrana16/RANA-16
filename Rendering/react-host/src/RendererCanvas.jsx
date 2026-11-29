@@ -78,7 +78,7 @@ export default function RendererCanvas() {
     <div className={`renderer-shell ${ready ? "is-ready" : ""} ${failed ? "has-failed" : ""}`}>
       <canvas
         id="canvas"
-        aria-label="RANA-16 device. Drag to orbit. Tap the device for a closer controls view, drag the slider to scroll, and press the button above it to switch to brightness. Click the screen to zoom in and interact with the website. Click outside the screen or press Escape to zoom out."
+        aria-label="RANA-16 device. Drag to orbit. Tap the device for a closer controls view, drag the slider to scroll, and press the button above it to switch to brightness. Click the screen to zoom in and interact with the website. Press the top right button, click outside the screen, or press Escape to zoom out."
         tabIndex={ready ? 0 : -1}
         aria-hidden={!ready}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
