@@ -68,7 +68,8 @@ document.getElementById('canvas').addEventListener('rana-control', event => {
 
 Control names are `up`, `left`, `down`, `right`, `enter`, `button-1` through
 `button-4`, `back`, `toggle`, `slider`, `l1`, `l2`, `r1`, `r2`, and `top`.
-A cancelled gesture emits a release as well. Slider changes emit a `rana-slider`
+A cancelled gesture emits a release with `event.detail.cancelled` set to true;
+social links open only on an uncancelled release. Slider changes emit a `rana-slider`
 CustomEvent on the canvas, with a normalized `event.detail.value` from 0 (bottom)
 to 1 (top). The slider also emits the usual `rana-control` press and release.
 The control-triangle map is

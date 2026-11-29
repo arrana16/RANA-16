@@ -647,7 +647,7 @@ impl State {
             if control != controls::SLIDER {
                 self.camera.set_controls_view(true, Instant::now());
             }
-            self.set_control_pressed(control, true);
+            self.set_control_pressed(control, true, false);
         }
         self.show_screen_pressed(started_on_button);
     }
@@ -716,7 +716,7 @@ impl State {
             if self.screen.is_pressed() {
                 self.screen.activate();
             }
-            self.cancel_pointer();
+            self.finish_pointer(true);
             if body_tap || slider_gesture {
                 let now = Instant::now();
                 if self.camera.is_focused() {
@@ -743,9 +743,13 @@ impl State {
     }
 
     fn cancel_pointer(&mut self) {
+        self.finish_pointer(false);
+    }
+
+    fn finish_pointer(&mut self, released: bool) {
         if let Some(gesture) = self.pointer.take() {
             if let Some(control) = gesture.control {
-                self.set_control_pressed(control, false);
+                self.set_control_pressed(control, false, !released);
             }
             self.screen.set_pressed(false);
             self.camera.return_to_front(Instant::now());
@@ -883,7 +887,7 @@ impl State {
         }
     }
 
-    fn set_control_pressed(&mut self, control: usize, pressed: bool) {
+    fn set_control_pressed(&mut self, control: usize, pressed: bool, cancelled: bool) {
         if control != controls::SLIDER {
             if pressed {
                 self.control_animations[control].press(Instant::now());
@@ -898,8 +902,11 @@ impl State {
             let _ =
                 js_sys::Reflect::set(&detail, &"control".into(), &CONTROL_NAMES[control].into());
             let _ = js_sys::Reflect::set(&detail, &"pressed".into(), &pressed.into());
+            let _ = js_sys::Reflect::set(&detail, &"cancelled".into(), &cancelled.into());
             self.dispatch_control_event("rana-control", &detail);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = cancelled;
         #[cfg(not(target_arch = "wasm32"))]
         log::info!(
             "Control {} {}",
