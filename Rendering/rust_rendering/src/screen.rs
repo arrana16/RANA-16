@@ -123,7 +123,7 @@ impl ScreenSurface {
     }
 }
 
-fn ray_distance(origin: Vec3, direction: Vec3, [a, b, c]: [Vec3; 3]) -> Option<f32> {
+pub(crate) fn ray_distance(origin: Vec3, direction: Vec3, [a, b, c]: [Vec3; 3]) -> Option<f32> {
     let ab = b - a;
     let ac = c - a;
     let cross = direction.cross(ac);

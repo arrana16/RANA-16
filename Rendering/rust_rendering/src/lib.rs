@@ -17,7 +17,7 @@ use winit::{
     window::Window,
 };
 
-use mesh::DeviceMesh;
+use mesh::{CONTROL_NAMES, ControlMesh, DeviceMesh};
 use orbit::{OrbitCamera, OrbitDrag};
 use screen::DeviceScreen;
 
@@ -51,6 +51,7 @@ struct PointerGesture {
     drag: OrbitDrag,
     started_on_button: bool,
     started_on_screen: bool,
+    control: Option<usize>,
 }
 
 // Only an intentional click changes focus: drags still orbit the device.
@@ -92,6 +93,8 @@ pub struct State {
     cursor: Option<PhysicalPosition<f64>>,
     screen: DeviceScreen,
     screen_key: Option<KeyCode>,
+    controls: Vec<ControlMesh>,
+    hit_triangles: Vec<([glam::Vec3; 3], Option<usize>)>,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     index_count: u32,
@@ -233,7 +236,7 @@ impl State {
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("RANA-16 vertices"),
             contents: bytemuck::cast_slice(&mesh.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         info!("Vertex buffer size: {} bytes", vertex_buffer.size());
 
@@ -501,6 +504,8 @@ impl State {
             cursor: None,
             screen,
             screen_key: None,
+            controls: mesh.controls,
+            hit_triangles: mesh.hit_triangles,
             vertex_buffer,
             index_buffer,
             index_count,
@@ -597,6 +602,11 @@ impl State {
         }
         self.camera.interrupt_return();
         self.screen_key = None;
+        let control = if !self.camera.is_focused() {
+            self.hit_control(position)
+        } else {
+            None
+        };
         let started_on_screen = self.hits_screen(position);
         let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
         self.pointer = Some(PointerGesture {
@@ -604,7 +614,11 @@ impl State {
             drag: OrbitDrag::new(self.logical_position(position)),
             started_on_button,
             started_on_screen,
+            control,
         });
+        if let Some(control) = control {
+            self.set_control_pressed(control, true);
+        }
         self.show_screen_pressed(started_on_button);
     }
 
@@ -617,6 +631,9 @@ impl State {
         else {
             return;
         };
+        if gesture.control.is_some() {
+            return;
+        }
         if let Some(delta) = gesture.drag.moved_to(logical_position) {
             self.screen.set_pressed(false);
             let logical_viewport = self.viewport() / self.window.scale_factor() as f32;
@@ -632,6 +649,9 @@ impl State {
             self.move_pointer(pointer, position);
             let ended_on_screen = self.hits_screen(position);
             let focus_target = self.pointer.as_ref().and_then(|gesture| {
+                if gesture.control.is_some() {
+                    return None;
+                }
                 click_focus_target(
                     self.camera.is_focused(),
                     gesture.started_on_screen,
@@ -657,11 +677,71 @@ impl State {
     }
 
     fn cancel_pointer(&mut self) {
-        if self.pointer.take().is_some() {
+        if let Some(gesture) = self.pointer.take() {
+            if let Some(control) = gesture.control {
+                self.set_control_pressed(control, false);
+            }
             self.screen.set_pressed(false);
             self.camera.return_to_front(Instant::now());
             self.window.request_redraw();
         }
+    }
+
+    fn hit_control(&self, position: PhysicalPosition<f64>) -> Option<usize> {
+        let viewport = self.viewport();
+        let point = Vec2::new(position.x as f32, position.y as f32);
+        if point.cmplt(Vec2::ZERO).any() || point.cmpge(viewport).any() {
+            return None;
+        }
+        let ndc = point / viewport * Vec2::new(2.0, -2.0) + Vec2::new(-1.0, 1.0);
+        let inverse = self.camera.view_projection(viewport).inverse();
+        let near = inverse.project_point3(ndc.extend(0.0));
+        let far = inverse.project_point3(ndc.extend(1.0));
+        let direction = (far - near).normalize();
+        self.hit_triangles
+            .iter()
+            .filter_map(|(triangle, control)| {
+                screen::ray_distance(near, direction, *triangle)
+                    .filter(|distance| *distance <= (far - near).length())
+                    .map(|distance| (distance, *control))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .and_then(|(_, control)| control)
+    }
+
+    fn set_control_pressed(&mut self, control: usize, pressed: bool) {
+        let mesh = &self.controls[control];
+        let mut vertices = mesh.vertices.clone();
+        if pressed {
+            for vertex in &mut vertices {
+                vertex[2] -= 1.0;
+            }
+        }
+        self.queue.write_buffer(
+            &self.vertex_buffer,
+            mesh.offset,
+            bytemuck::cast_slice(&vertices),
+        );
+        self.window.request_redraw();
+        #[cfg(target_arch = "wasm32")]
+        if let Some(canvas) = self.window.canvas() {
+            let detail = js_sys::Object::new();
+            let _ =
+                js_sys::Reflect::set(&detail, &"control".into(), &CONTROL_NAMES[control].into());
+            let _ = js_sys::Reflect::set(&detail, &"pressed".into(), &pressed.into());
+            let init = web_sys::CustomEventInit::new();
+            init.set_detail(&detail);
+            if let Ok(event) = web_sys::CustomEvent::new_with_event_init_dict("rana-control", &init)
+            {
+                let _ = canvas.dispatch_event(&event);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        log::info!(
+            "Control {} {}",
+            CONTROL_NAMES[control],
+            if pressed { "pressed" } else { "released" }
+        );
     }
 
     fn hits_screen_button(&self, position: PhysicalPosition<f64>) -> bool {

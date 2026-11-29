@@ -77,6 +77,16 @@ export default function DevicePage() {
       setDetail(false);
     }
   }
+  useEffect(() => {
+    const canvas = document.getElementById('canvas');
+    function handleControl(event) {
+      if (!event.detail.pressed) return;
+      const page = { 'button-1': 'about', 'button-2': 'projects', 'button-3': 'resume', 'button-4': 'photos' }[event.detail.control];
+      if (page) navigate(page);
+    }
+    canvas?.addEventListener('rana-control', handleControl);
+    return () => canvas?.removeEventListener('rana-control', handleControl);
+  });
   function finishTransition(event) {
     if (event.target !== event.currentTarget) return;
     if (transition.phase === 'closing') {

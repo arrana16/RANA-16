@@ -8,7 +8,19 @@ pub(crate) type MeshVertex = [f32; 14];
 // The dark glass material also covers the separate indicator windows below the bezel.
 const BEZEL_GLASS_MIN_Y: f32 = -15.0;
 
+pub(crate) const CONTROL_NAMES: [&str; 17] = [
+    "up", "left", "down", "right", "enter", "button-1", "button-2", "button-3", "button-4", "back",
+    "toggle", "slider", "l1", "l2", "r1", "r2", "top",
+];
+
+pub(crate) struct ControlMesh {
+    pub(crate) vertices: Vec<MeshVertex>,
+    pub(crate) offset: u64,
+}
+
 pub(crate) struct DeviceMesh {
+    pub(crate) controls: Vec<ControlMesh>,
+    pub(crate) hit_triangles: Vec<([Vec3; 3], Option<usize>)>,
     pub(crate) vertices: Vec<MeshVertex>,
     pub(crate) indices: Vec<u32>,
     pub(crate) body_index_count: u32,
@@ -31,6 +43,10 @@ impl DeviceMesh {
         let mut vertices = Vec::new();
         let mut body_indices = Vec::new();
         let mut screen_indices = Vec::new();
+        let mut control_vertices = vec![Vec::new(); CONTROL_NAMES.len()];
+        let mut hit_triangles = Vec::new();
+        let control_map = include_bytes!("control_triangles.bin");
+        let mut triangle_index = 0;
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);
 
@@ -99,7 +115,30 @@ impl DeviceMesh {
                 let [Some(a), Some(b), Some(c)] = [a, b, c] else {
                     anyhow::bail!("Combined vertex index exceeds u32");
                 };
-                let triangle = [a, b, c];
+                let mut triangle = [a, b, c];
+                let control = *control_map
+                    .get(triangle_index)
+                    .ok_or_else(|| anyhow::anyhow!("Control map does not match mesh"))?;
+                triangle_index += 1;
+                let points = triangle.map(|index| {
+                    let [x, y, z, ..] = vertices[index as usize];
+                    Vec3::new(x, y, z)
+                });
+                hit_triangles.push((
+                    points,
+                    (control != 0).then_some(control.saturating_sub(1) as usize),
+                ));
+                if control != 0 {
+                    let group = &mut control_vertices[(control - 1) as usize];
+                    // Temporary indices are resolved after all original vertices are loaded.
+                    for (slot, index) in triangle.iter_mut().zip([a, b, c]) {
+                        *slot = group.len() as u32;
+                        group.push(vertices[index as usize]);
+                    }
+                    // Mark control indices with a high bit and control number.
+                    triangle =
+                        triangle.map(|index| 0x8000_0000 | ((control as u32 - 1) << 24) | index);
+                }
                 if name == "Glass_Clear"
                     && triangle
                         .iter()
@@ -116,15 +155,57 @@ impl DeviceMesh {
             !body_indices.is_empty(),
             "Device mesh has no body triangles"
         );
+        anyhow::ensure!(
+            triangle_index == control_map.len(),
+            "Control map does not match mesh"
+        );
+        let mut controls = Vec::new();
+        let mut bases = Vec::new();
+        for group in control_vertices {
+            anyhow::ensure!(!group.is_empty(), "Control has no geometry");
+            bases.push(vertices.len() as u32);
+            controls.push(ControlMesh {
+                offset: (vertices.len() * std::mem::size_of::<MeshVertex>()) as u64,
+                vertices: group.clone(),
+            });
+            vertices.extend(group);
+        }
+        for index in &mut body_indices {
+            if *index & 0x8000_0000 != 0 {
+                let control = ((*index >> 24) & 0x7f) as usize;
+                *index = bases[control] + (*index & 0x00ff_ffff);
+            }
+        }
         let screen = ScreenSurface::from_mesh(&vertices, &screen_indices, &body_indices)?;
         let body_index_count = u32::try_from(body_indices.len())?;
         body_indices.extend(screen_indices);
         Ok(Self {
+            controls,
+            hit_triangles,
             vertices,
             indices: body_indices,
             body_index_count,
             bounds: (min, max),
             screen,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_control_has_separate_geometry_and_hit_triangles() {
+        let mesh = DeviceMesh::load().unwrap();
+        assert_eq!(mesh.controls.len(), CONTROL_NAMES.len());
+        for (id, control) in mesh.controls.iter().enumerate() {
+            assert!(!control.vertices.is_empty(), "{}", CONTROL_NAMES[id]);
+            assert!(
+                mesh.hit_triangles.iter().any(|(_, hit)| *hit == Some(id)),
+                "{}",
+                CONTROL_NAMES[id]
+            );
+        }
     }
 }

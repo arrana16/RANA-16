@@ -46,8 +46,27 @@ matrix as the Rust renderer. Click the screen to zoom in and interact; press
 Escape or click outside the screen to zoom back out. The HTML layer is
 composited over the 3D canvas. A transparent screen-aligned glass treatment
 adds highlights and inset shading while preserving interaction; it is not the
-renderer’s physical glass shader and does not provide per-pixel depth occlusion. Physical device controls are not yet
-connected to the desktop navigation.
+renderer’s physical glass shader and does not provide per-pixel depth occlusion. In the full-device view, press and hold the modeled controls to see them move.
+The four numbered buttons select About, Projects, Resume, and Photos.
+
+Each control emits a `rana-control` CustomEvent on the canvas on press and
+release. Listen for `event.detail.control` and `event.detail.pressed` to use
+these inputs elsewhere:
+
+```js
+document.getElementById('canvas').addEventListener('rana-control', event => {
+  const { control, pressed } = event.detail;
+  // For example: control === 'enter' && pressed
+});
+```
+
+Control names are `up`, `left`, `down`, `right`, `enter`, `button-1` through
+`button-4`, `back`, `toggle`, `slider`, `l1`, `l2`, `r1`, `r2`, and `top`.
+A cancelled gesture emits a release as well. The control-triangle map is
+created from the named groups in the source OBJ and the rendered GLB. After
+changing either asset, regenerate it from the repository root with
+`python3 Rendering/rust_rendering/tools/generate_control_map.py` and verify
+the controls visually.
 
 ## Personal desktop content
 
