@@ -17,6 +17,8 @@ pub(crate) struct OrbitCamera {
     radius: f32,
     inspection_scale: f32,
     control_zoom: f32,
+    controls_target: bool,
+    controls_animation: Option<(f32, Instant)>,
     half_extents: Vec3,
     angles: Vec2,
     returning: Option<(Vec2, Instant)>,
@@ -75,6 +77,8 @@ impl OrbitCamera {
             radius: (max - min).length() * 0.5,
             inspection_scale: 1.0,
             control_zoom: 0.0,
+            controls_target: false,
+            controls_animation: None,
             half_extents: (max - min) * 0.5,
             angles: Vec2::ZERO,
             returning: None,
@@ -93,7 +97,7 @@ impl OrbitCamera {
         let limiting_half_fov = half_vertical_fov.min(half_horizontal_fov);
         let full_distance = 1.1 * self.radius
             / limiting_half_fov.sin()
-            / (self.inspection_scale * (1.0 + 0.08 * self.control_zoom));
+            / (self.inspection_scale * (1.0 + 0.20 * self.control_zoom));
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
             .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * 0.75));
         // Perspective scale is proportional to inverse distance. Interpolating
@@ -119,8 +123,11 @@ impl OrbitCamera {
         projection * view
     }
 
-    pub(crate) fn set_control_zoom(&mut self, amount: f32) {
-        self.control_zoom = amount.clamp(0.0, 1.0);
+    pub(crate) fn set_controls_view(&mut self, enabled: bool, now: Instant) {
+        if self.controls_target != enabled {
+            self.controls_target = enabled;
+            self.controls_animation = Some((self.control_zoom, now));
+        }
     }
 
     pub(crate) fn interrupt_return(&mut self) {
@@ -132,6 +139,9 @@ impl OrbitCamera {
     }
 
     pub(crate) fn set_focused(&mut self, focused: bool, now: Instant) {
+        if focused {
+            self.set_controls_view(false, now);
+        }
         self.focus_target = focused;
         self.focus_animation = Some((self.focus, now));
         self.return_to_front(now);
@@ -162,6 +172,16 @@ impl OrbitCamera {
 
     pub(crate) fn advance(&mut self, now: Instant) -> bool {
         let mut animating = false;
+        if let Some((from, start)) = self.controls_animation {
+            let progress = (now.duration_since(start).as_secs_f32() / 0.35).min(1.0);
+            let eased = 1.0 - (1.0 - progress).powi(3);
+            self.control_zoom = from + (f32::from(self.controls_target) - from) * eased;
+            if progress >= 1.0 {
+                self.controls_animation = None;
+            } else {
+                animating = true;
+            }
+        }
         if let Some((from, start)) = self.focus_animation {
             let progress =
                 (now.duration_since(start).as_secs_f32() / FOCUS_DURATION.as_secs_f32()).min(1.0);
@@ -235,10 +255,18 @@ mod tests {
         let viewport = Vec2::new(1280.0, 720.0);
         let point = Vec3::new(60.0, 0.0, 0.0);
         let initial = camera.view_projection(viewport).project_point3(point).x;
-        camera.set_control_zoom(1.0);
+        let start = Instant::now();
+        camera.set_controls_view(true, start);
+        camera.advance(start + Duration::from_millis(400));
         let enlarged = camera.view_projection(viewport).project_point3(point).x;
         assert!(enlarged > initial);
-        camera.set_control_zoom(0.0);
+        camera.advance(start + Duration::from_secs(1));
+        assert_eq!(
+            camera.view_projection(viewport).project_point3(point).x,
+            enlarged
+        );
+        camera.set_controls_view(false, start + Duration::from_secs(1));
+        camera.advance(start + Duration::from_millis(1400));
         assert!((camera.view_projection(viewport).project_point3(point).x - initial).abs() < 1e-6);
     }
 

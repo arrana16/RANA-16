@@ -54,6 +54,7 @@ struct PointerGesture {
     started_on_screen: bool,
     control: Option<usize>,
     slider_grab: f32,
+    started_outside: bool,
 }
 
 // Only an intentional click changes focus: drags still orbit the device.
@@ -618,6 +619,7 @@ impl State {
         } else {
             None
         };
+        let started_outside = self.hit_device(position).is_none();
         let started_on_screen = self.hits_screen(position);
         let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
         let slider_grab = if control == Some(controls::SLIDER) {
@@ -634,8 +636,12 @@ impl State {
             started_on_screen,
             control,
             slider_grab,
+            started_outside,
         });
         if let Some(control) = control {
+            if control != controls::SLIDER {
+                self.camera.set_controls_view(true, Instant::now());
+            }
             self.set_control_pressed(control, true);
         }
         self.show_screen_pressed(started_on_button);
@@ -684,10 +690,19 @@ impl State {
                     gesture.drag.has_dragged(),
                 )
             });
+            let exit_controls = self.pointer.as_ref().is_some_and(|gesture| {
+                gesture.started_outside
+                    && !gesture.drag.has_dragged()
+                    && self.hit_device(position).is_none()
+            });
             if self.screen.is_pressed() {
                 self.screen.activate();
             }
             self.cancel_pointer();
+            if exit_controls {
+                self.camera.set_controls_view(false, Instant::now());
+                self.window.request_redraw();
+            }
             if let Some(focused) = focus_target {
                 self.camera.set_focused(focused, Instant::now());
                 self.window.request_redraw();
@@ -713,6 +728,10 @@ impl State {
     }
 
     fn hit_control(&self, position: PhysicalPosition<f64>) -> Option<usize> {
+        self.hit_device(position).flatten()
+    }
+
+    fn hit_device(&self, position: PhysicalPosition<f64>) -> Option<Option<usize>> {
         let viewport = self.viewport();
         let point = Vec2::new(position.x as f32, position.y as f32);
         if point.cmplt(Vec2::ZERO).any() || point.cmpge(viewport).any() {
@@ -738,7 +757,7 @@ impl State {
                     .map(|distance| (distance, *control))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .and_then(|(_, control)| control)
+            .map(|(_, control)| control)
     }
 
     fn pointer_front(&self, position: PhysicalPosition<f64>) -> Option<glam::Vec3> {
@@ -776,13 +795,11 @@ impl State {
     }
 
     fn animate_controls(&mut self, now: Instant) {
-        let mut zoom: f32 = 0.0;
         for control in 0..self.control_animations.len() {
             if control == controls::SLIDER {
                 continue;
             }
             let (amount, active) = self.control_animations[control].sample(now);
-            zoom = zoom.max(amount);
             if (self.control_amounts[control] - amount).abs() > 0.00001 {
                 self.control_amounts[control] = amount;
                 self.update_control_geometry(control, amount);
@@ -791,7 +808,6 @@ impl State {
                 self.window.request_redraw();
             }
         }
-        self.camera.set_control_zoom(zoom);
     }
 
     fn set_slider_value(&mut self, value: f32) {
@@ -1222,6 +1238,7 @@ impl ApplicationHandler<State> for App {
                     state.cancel_pointer();
                     state.screen_key = None;
                     state.show_screen_pressed(false);
+                    state.camera.set_controls_view(false, Instant::now());
                     state.camera.set_focused(false, Instant::now());
                     state.window.request_redraw();
                 }
