@@ -86,7 +86,10 @@ export default function DevicePage() {
     function handleControl(event) {
       if (!event.detail.pressed) { if (event.detail.control === 'slider' && sliderMode === 'scroll' && (!scrollTarget.current || scrollTarget.current.scrollHeight <= scrollTarget.current.clientHeight)) syncSlider(1); return; }
       if (event.detail.control === 'toggle') { setSliderMode(mode => mode === 'scroll' ? 'brightness' : 'scroll'); return; }
-      const page = { l2: 'about', l1: 'projects', r1: 'resume', r2: 'photos', 'button-1': 'about', 'button-2': 'projects', 'button-3': 'resume', 'button-4': 'photos' }[event.detail.control];
+      const socialLinks = { 'button-1': 'https://github.com/arrana16', 'button-2': 'https://x.com/durrana16', 'button-3': 'https://www.linkedin.com/in/abdur-rahman-rana-3b910928b/', 'button-4': 'mailto:abdurrahman.rana0216@gmail.com' };
+      const link = socialLinks[event.detail.control];
+      if (link) { if (link.startsWith('mailto:')) window.location.href = link; else window.open(link, '_blank', 'noopener,noreferrer'); return; }
+      const page = { l2: 'about', l1: 'projects', r1: 'resume', r2: 'photos' }[event.detail.control];
       if (page) navigate(page);
     }
     const handleSlider = event => {
@@ -152,5 +155,5 @@ export default function DevicePage() {
       const lit = sliderMode === 'scroll' ? scrollInfo.fraction < 1 && index >= start && index < start + span : index >= 24 - Math.round(brightness * 24);
       return <i key={index} className={lit ? 'lit' : ''}/>;
     })}
-  </div><div className="side-mode">{sliderMode === 'scroll' ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>}</div></div></>;
+  </div><div className="side-mode">{sliderMode === 'scroll' ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>}</div></div><div id="device-button-labels" className="device-button-labels" aria-hidden="true">{['GitHub', 'Twitter', 'LinkedIn', 'Email'].map(label => <span key={label}>{label}</span>)}</div></>;
 }

@@ -1003,11 +1003,13 @@ impl State {
             "visibility: hidden; pointer-events: none".to_owned()
         };
         let _ = screen.set_attribute("style", &style);
-        if let Some(indicator) = document.get_element_by_id("device-side-indicator") {
-            let _ = indicator.set_attribute(
-                "style",
-                &style.replace("pointer-events: auto", "pointer-events: none"),
-            );
+        for id in ["device-side-indicator", "device-button-labels"] {
+            if let Some(element) = document.get_element_by_id(id) {
+                let _ = element.set_attribute(
+                    "style",
+                    &style.replace("pointer-events: auto", "pointer-events: none"),
+                );
+            }
         }
     }
 

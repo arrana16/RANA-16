@@ -82,3 +82,13 @@
 .side-track i.lit { background:#fff; box-shadow:0 0 3px #ffffff70; }
 .side-mode { position:absolute; left:509px; top:276px; width:26px; display:flex; justify-content:center; }
 .side-mode svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 2px #ffffff80); }
+
+
+@font-face { font-family:'Departure Mono'; src:url('./assets/fonts/DepartureMono-Regular.otf') format('opentype'); font-display:swap; }
+/* Position the labels on the four dark panels using screen-plane coordinates. */
+.device-button-labels { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#fff; font:9px/1 'Departure Mono', monospace; }
+.device-button-labels span { position:absolute; left:346.67px; width:80px; height:26.67px; display:flex; align-items:center; justify-content:center; text-shadow:0 0 2px #ffffffb3, 0 0 5px #ffffff70; }
+.device-button-labels span:nth-child(1) { top:480px; }
+.device-button-labels span:nth-child(2) { top:533.33px; }
+.device-button-labels span:nth-child(3) { top:586.67px; }
+.device-button-labels span:nth-child(4) { top:640px; }
