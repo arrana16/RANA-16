@@ -1,6 +1,6 @@
 import http from 'node:http';
-import { readFile, readdir, writeFile, unlink } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseDocument } from 'yaml';
@@ -27,6 +27,20 @@ function send(res, status, data) { res.writeHead(status, { 'Content-Type': 'appl
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
+    if (url.pathname === '/api/images' && req.method === 'POST') {
+      if (req.headers.origin !== `http://localhost:${port}`) return send(res, 403, { error: 'Invalid origin' });
+      const extensions = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+      const extension = extensions[req.headers['content-type']];
+      if (!extension) return send(res, 400, { error: 'Choose a PNG, JPEG, GIF, or WebP image.' });
+      const chunks = []; let size = 0;
+      for await (const chunk of req) { size += chunk.length; if (size > 10 * 1024 * 1024) return send(res, 413, { error: 'Images must be 10 MB or smaller.' }); chunks.push(chunk); }
+      if (!size) return send(res, 400, { error: 'The image is empty.' });
+      const directory = path.resolve(root, '../public/assets/projects');
+      await mkdir(directory, { recursive: true });
+      const filename = `${randomUUID()}.${extension}`;
+      await writeFile(path.join(directory, filename), Buffer.concat(chunks), { flag: 'wx' });
+      return send(res, 201, { url: `/assets/projects/${filename}` });
+    }
     if (url.pathname === '/api/projects' && req.method === 'GET') {
       const names = (await readdir(projects)).filter(valid).sort();
       return send(res, 200, await Promise.all(names.map(load)));
