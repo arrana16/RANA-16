@@ -52,8 +52,9 @@ connected to the desktop navigation.
 ## Personal desktop content
 
 The projected screen opens the Aqua desktop with About, Projects, Resume, and
-Photos. Escape (or the arrow in the menu bar) returns to the device view. The
-resume is a labelled sample preview; replace it when a real document is ready.
+Photos. Escape (or the arrow in the menu bar) returns to the device view. The résumé uses `public/assets/resume.pdf` and a rendered preview image at
+`public/assets/resume-preview.png`. When replacing the PDF, regenerate the
+preview with `pdftoppm -f 1 -l 1 -r 150 -png -singlefile public/assets/resume.pdf public/assets/resume-preview`.
 
 ### Adding a project
 
