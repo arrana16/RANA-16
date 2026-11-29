@@ -1,4 +1,5 @@
-.device-html-screen { position:fixed; top:0; left:0; width:480px; height:320px; overflow:hidden; visibility:hidden; transform-origin:0 0; color:#2c484f; font:11px/1.35 Arial,sans-serif; background:#08778d; }
+@font-face { font-family:'Work Sans'; src:url('./assets/fonts/WorkSans-Variable.ttf') format('truetype'); font-style:normal; font-weight:100 900; font-display:swap; }
+.device-html-screen { position:fixed; top:0; left:0; width:480px; height:320px; overflow:hidden; visibility:hidden; transform-origin:0 0; color:#2c484f; font:11px/1.35 'Work Sans',sans-serif; background:#08778d; }
 .device-html-screen * { box-sizing:border-box; }
 .device-html-screen button { font:inherit; cursor:pointer; }
 .device-html-screen button:focus-visible, .device-html-screen a:focus-visible { outline:2px solid #c87814; outline-offset:-2px; }
@@ -40,7 +41,7 @@
 .resume-view img { display:block; width:100%; max-width:360px; height:auto; margin:auto; box-shadow:0 1px 4px #0003; }
 
 /* This viewer is portaled out of the transformed device screen. */
-.resume-overlay { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(11,20,23,.78); font:14px/1.4 Arial,sans-serif; }
+.resume-overlay { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(11,20,23,.78); font:14px/1.4 'Work Sans',sans-serif; }
 .resume-modal { width:min(900px,100%); height:min(92vh,1100px); min-height:0; display:flex; flex-direction:column; overflow:hidden; background:#e4eded; border:1px solid #819699; border-radius:8px; box-shadow:0 20px 70px #0008; }
 .resume-modal header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; background:linear-gradient(#fcfdfd,#c3c9ca); border-bottom:1px solid #9caaac; }
 .resume-modal h2 { margin:0; color:#2c484f; font-size:15px; }
@@ -89,9 +90,8 @@
 .side-mode svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 2px #ffffff80); }
 
 
-@font-face { font-family:'Departure Mono'; src:url('./assets/fonts/DepartureMono-Regular.otf') format('opentype'); font-display:swap; }
 /* Position the labels on the four dark panels using screen-plane coordinates. */
-.device-button-labels { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#fff; font:11px/1 'Departure Mono', monospace; }
+.device-button-labels { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#fff; font:11px/1 'Work Sans', sans-serif; }
 .device-button-labels span { position:absolute; left:346.67px; width:80px; height:26.67px; display:flex; align-items:center; justify-content:center; text-shadow:0 0 2px #ffffffb3, 0 0 5px #ffffff70; }
 .device-button-labels span:nth-child(1) { top:480px; }
 .device-button-labels span:nth-child(2) { top:533.33px; }
