@@ -1,78 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from 'react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
+import { parse } from 'yaml';
+import './device-app.css';
+import { places } from './gallery-data';
 
-const pages = {
-  home: { title: "Home", eyebrow: "YOUR DESKTOP" },
-  about: { title: "A little about me", eyebrow: "ABOUT" },
-  projects: { title: "Things in progress", eyebrow: "PROJECTS" },
-};
+const assets = `${import.meta.env.BASE_URL}assets/`;
+const files = import.meta.glob('./projects/*.md', { eager: true, query: '?raw', import: 'default' });
+const projects = Object.entries(files).map(([path, source]) => {
+  const match = source.match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);
+  if (!match) throw new Error(`Missing front matter in ${path}`);
+  return { ...parse(match[1]), body: match[2], id: path };
+});
 
-function Icon({ name }) {
-  const paths = {
-    home: <><path d="M4 11 12 4l8 7"/><path d="M6.5 10v9h11v-9M10 19v-5h4v5"/></>,
-    about: <><circle cx="12" cy="8" r="3"/><path d="M5.5 20c.3-4 2.5-6 6.5-6s6.2 2 6.5 6"/></>,
-    projects: <><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9h16M8 14h3m3 0h2"/></>,
-    arrow: <><path d="M5 12h14M14 7l5 5-5 5"/></>,
-  };
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+
+function About() {
+  return <div className="about-layout"><aside className="about-sidebar"><div className="photo-mount"><div className="portrait-crop"><img className="portrait" src={`${assets}portrait.png`} alt="Abdur-Rahman Rana" /></div></div><div className="origin"><img src={`${assets}globe.svg`} alt=""/><img src={`${assets}flag-canada.png`} alt="Canada"/><img src={`${assets}flag-pakistan.png`} alt="Pakistan"/></div><div className="location"><img src={`${assets}location.svg`} alt=""/> between atl/yyz</div></aside><div className="about-copy"><h1>Abdur-Rahman Rana</h1><p>I’m currently studying CS @ <strong className="tech">Georgia Tech</strong> and creative director @ <strong className="sxgt">SXGT</strong>. I’m interested in ML systems, HPC and HCI.</p><p>Last summer I worked at <strong className="ditto">Ditto</strong> (not the dating app lol), where I built LangGraph agents, evals and backends.</p><p>If you want to reach out, send a message on <a href="https://x.com/durrana16" target="_blank" rel="noreferrer">twitter</a> or <a href="https://github.com/arrana16" target="_blank" rel="noreferrer">GitHub</a>.</p></div></div>;
 }
-
+function Projects({ selected, setSelected, detail, setDetail }) {
+  const project = projects[selected];
+  if (!project) return <p>No projects yet. Add a Markdown file to src/projects.</p>;
+  if (detail) return <div className="article-scroll" key={project.id}><div className="article-hero"><img src={project.image || `${assets}device.png`} alt=""/><div><h1>{project.title}</h1><p>{project.description}</p></div></div><article className="markdown" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(project.body)) }} /><button className="small-button article-back" onClick={() => setDetail(false)}>‹ &nbsp;Back to projects</button></div>;
+  return <div className="projects-layout"><button className="project-preview" onClick={() => setDetail(true)}><div className="preview-heading"><b>PROJECTS</b><span>{selected + 1} / {projects.length}</span></div><img src={project.image || `${assets}device.png`} alt=""/><strong>{project.title}</strong><span>{project.description}</span><em>Open project ↗</em></button><div className="project-library"><div className="library-heading"><b>PROJECTS</b><span>{projects.length} items</span></div><div className="project-list">{projects.map((item, i) => <button key={item.id} onClick={() => setSelected(i)} onDoubleClick={() => { setSelected(i); setDetail(true); }} className={i === selected ? 'project-row selected' : 'project-row'} aria-pressed={i === selected}><strong>{item.title}</strong><span>{item.category}</span></button>)}</div><small>Scroll to browse · select to preview</small></div></div>;
+}
+function Gallery() {
+  const [region, setRegion] = useState('All');
+  const [selected, setSelected] = useState(null);
+  const visible = places.filter(place => region === 'All' || place.region === region);
+  const place = places.find(item => item.id === selected);
+  function changeRegion(value) { setRegion(value); setSelected(null); }
+  function step(direction) { const index = visible.findIndex(item => item.id === selected); setSelected(visible[(index + direction + visible.length) % visible.length].id); }
+  return <div className="gallery"><div className="filters"><b>REGION</b>{['All', ...new Set(places.map(p => p.region))].map(item => <button className={region === item ? 'on' : ''} key={item} onClick={() => changeRegion(item)}>{item}</button>)}<span>{visible.length} places</span></div><div className="gallery-main"><div className="map-panel"><div className="map"><img src={`${assets}map.svg`} alt=""/>{visible.map(item => <button key={item.id} className={`map-pin ${selected === item.id ? 'on' : ''}`} style={{ left: `${item.x}%`, top: `${item.y}%` }} onClick={() => setSelected(item.id)} aria-label={`Show ${item.name}`} title={item.name}/>)}</div><strong>{place ? `${place.name}, ${place.country}` : 'A little of everywhere'}</strong><p>{place ? place.note : 'Pick a pin or photo to explore a place.'}</p></div><div className="gallery-content">{place ? <><button className="text-button" onClick={() => setSelected(null)}>‹ All places</button><img className="selected-photo" src={place.photo} alt={`Placeholder for ${place.name}`}/><p>{place.caption}</p><div className="gallery-arrows"><button onClick={() => step(-1)}>‹ Previous</button><button onClick={() => step(1)}>Next ›</button></div></> : <><strong>{region === 'All' ? 'All places' : region}</strong><div className="place-grid">{visible.map(item => <button key={item.id} onClick={() => setSelected(item.id)}><img src={item.photo} alt=""/><span>{item.name}</span></button>)}</div></>}</div></div><div className="gallery-status"><span>Sample destinations, photos & notes</span><span>{visible.length} photos</span></div></div>;
+}
+function Resume() { return <div className="resume"><div className="resume-toolbar"><span>1 of 1</span><span>Fit width</span><span className="sample-label">SAMPLE PREVIEW</span></div><div className="resume-view"><aside><div>▤</div>1</aside><div className="resume-paper"><small>SAMPLE RESUME</small><h2>Abdur-Rahman Rana</h2><p>Computer Science · ML systems · HPC · HCI</p><hr/><b>EDUCATION</b><h3>Georgia Institute of Technology</h3><p>Currently studying Computer Science</p></div></div><div className="gallery-status"><span>PDF document · 1 page</span><span>Sample resume</span></div></div>; }
 export default function DevicePage() {
-  const [page, setPage] = useState("home");
-  const content = useRef(null);
-  useEffect(() => { content.current?.scrollTo(0, 0); }, [page]);
-
-  function zoomOut() {
-    const canvas = document.getElementById("canvas");
-    canvas?.focus();
-    canvas?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
-    canvas?.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", code: "Escape", bubbles: true }));
-  }
-
-  return (
-    <div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 example website" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); zoomOut(); } }}>
-      <div className="screen-topbar">
-        <span className="brand-mark">R<span>16</span></span>
-        <span className="topbar-title">RANA / PERSONAL COMPUTER</span>
-        <button className="zoom-out" onClick={zoomOut} aria-label="Zoom out to device">↗</button>
-      </div>
-      <div className="screen-layout">
-        <nav className="screen-nav" aria-label="Pages">
-          {Object.entries(pages).map(([id, item]) => (
-            <button key={id} className={page === id ? "nav-item active" : "nav-item"} onClick={() => setPage(id)} aria-current={page === id ? "page" : undefined}>
-              <Icon name={id} /><span>{item.title === "A little about me" ? "About" : item.title === "Things in progress" ? "Projects" : item.title}</span>
-            </button>
-          ))}
-          <div className="nav-footer"><span className="status-dot" /> ONLINE</div>
-        </nav>
-        <main className="screen-content" ref={content} tabIndex={0}>
-          <div className="page-eyebrow"><span /> {pages[page].eyebrow}</div>
-          {page === "home" && <>
-            <h1>A small window<br /><em>into my world.</em></h1>
-            <p className="intro">A collection of ideas, projects, and things I’m figuring out along the way.</p>
-            <div className="home-cards">
-              <button className="page-card" onClick={() => setPage("about")}><Icon name="about" /><span><strong>About me</strong><small>Who’s behind the screen</small></span><Icon name="arrow" /></button>
-              <button className="page-card" onClick={() => setPage("projects")}><Icon name="projects" /><span><strong>Projects</strong><small>Experiments &amp; ideas</small></span><Icon name="arrow" /></button>
-            </div>
-            <p className="page-note">A LITTLE CORNER OF THE INTERNET · 2026</p>
-          </>}
-          {page === "about" && <article>
-            <h1>A little<br /><em>about me.</em></h1>
-            <p className="lead">Hello! I’m Abdur Rahman, and I like making things that bring software and physical objects together.</p>
-            <h2>Curious by design</h2>
-            <p>This little device is an experiment in making a personal website feel like a place you can explore. It combines a three-dimensional object with the familiar building blocks of the web.</p>
-            <blockquote>“The best projects start with a question and leave room to play.”</blockquote>
-            <h2>What you’ll find here</h2>
-            <p>Notes on projects, works in progress, and the details that made them interesting. Some ideas begin on paper, some in code, and others somewhere in between.</p>
-            <p className="page-note">END OF PAGE · THANKS FOR READING</p>
-          </article>}
-          {page === "projects" && <article>
-            <h1>Things in<br /><em>progress.</em></h1>
-            <p className="lead">A few ideas taking shape, one detail at a time.</p>
-            <div className="project-entry"><span>01 / INTERFACE</span><h2>RANA-16</h2><p>An interactive handheld device for exploring this corner of the web.</p><span className="project-tag">IN PROGRESS</span></div>
-            <div className="project-entry"><span>02 / EXPLORATION</span><h2>More to come</h2><p>A space for future experiments in design, code, and everything in between.</p></div>
-          </article>}
-        </main>
-      </div>
-    </div>
-  );
+  const [page, setPage] = useState('about');
+  const [selected, setSelected] = useState(0);
+  const [detail, setDetail] = useState(false);
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(timer); }, []);
+  const time = useMemo(() => now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), [now]);
+  function zoomOut() { const canvas = document.getElementById('canvas'); canvas?.focus(); canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); canvas?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', code: 'Escape', bubbles: true })); }
+  function navigate(next) { setPage(next); setDetail(false); }
+  return <div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 personal desktop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); zoomOut(); } }}><div className="desktop"><header className="desktop-menu"><b>RANA—16</b><div className="menu-right"><a href="https://github.com/arrana16" target="_blank" rel="noreferrer" aria-label="GitHub"><img src={`${assets}github.svg`} alt=""/></a><a href="https://x.com/durrana16" target="_blank" rel="noreferrer" aria-label="X"><img src={`${assets}x.svg`} alt=""/></a><span>{time}</span><span className="battery" aria-label="Battery"/><button className="zoom-control" onClick={zoomOut} aria-label="Zoom out to device">↗</button></div></header><main className="app-window"><div className="titlebar">{page === 'projects' && detail && <button className="small-button title-back" onClick={() => setDetail(false)}>‹ &nbsp;Projects</button>}{page === 'about' ? 'About' : page === 'projects' ? detail ? projects[selected]?.title : 'Projects' : page === 'resume' ? 'Resume.pdf — Preview' : 'Photos — Atlas'}</div><div className="window-content">{page === 'about' ? <About/> : page === 'projects' ? <Projects {...{ selected, setSelected, detail, setDetail }}/> : page === 'resume' ? <Resume/> : <Gallery/>}</div></main><nav className="dock" aria-label="Desktop pages">{[['about','ABOUT'],['projects','PROJECTS'],['resume','RESUME'],['photos','PHOTOS']].map(([id,label]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav></div></div>;
 }
