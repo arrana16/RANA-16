@@ -35,8 +35,9 @@ function wrapSelection(marker) {
 $('#bold').onclick = () => wrapSelection('**');
 $('#italic').onclick = () => wrapSelection('*');
 let imageSelection;
-$('#cover-upload').onclick = () => $('#cover-file').click();
+$('#cover-upload').onclick = () => { if (!uploading) $('#cover-file').click(); };
 $('#writeup-upload').onclick = () => {
+  if (uploading) return;
   const input = form.elements.body;
   imageSelection = [input.selectionStart, input.selectionEnd];
   $('#writeup-file').click();
