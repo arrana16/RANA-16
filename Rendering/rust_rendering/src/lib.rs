@@ -776,11 +776,13 @@ impl State {
     }
 
     fn animate_controls(&mut self, now: Instant) {
+        let mut zoom: f32 = 0.0;
         for control in 0..self.control_animations.len() {
             if control == controls::SLIDER {
                 continue;
             }
             let (amount, active) = self.control_animations[control].sample(now);
+            zoom = zoom.max(amount);
             if (self.control_amounts[control] - amount).abs() > 0.00001 {
                 self.control_amounts[control] = amount;
                 self.update_control_geometry(control, amount);
@@ -789,6 +791,7 @@ impl State {
                 self.window.request_redraw();
             }
         }
+        self.camera.set_control_zoom(zoom);
     }
 
     fn set_slider_value(&mut self, value: f32) {

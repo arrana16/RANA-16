@@ -16,6 +16,7 @@ pub(crate) struct OrbitCamera {
     target: Vec3,
     radius: f32,
     inspection_scale: f32,
+    control_zoom: f32,
     half_extents: Vec3,
     angles: Vec2,
     returning: Option<(Vec2, Instant)>,
@@ -73,6 +74,7 @@ impl OrbitCamera {
             target: (min + max) * 0.5,
             radius: (max - min).length() * 0.5,
             inspection_scale: 1.0,
+            control_zoom: 0.0,
             half_extents: (max - min) * 0.5,
             angles: Vec2::ZERO,
             returning: None,
@@ -89,7 +91,9 @@ impl OrbitCamera {
         let half_vertical_fov = 17.5_f32.to_radians();
         let half_horizontal_fov = (half_vertical_fov.tan() * aspect).atan();
         let limiting_half_fov = half_vertical_fov.min(half_horizontal_fov);
-        let full_distance = 1.1 * self.radius / limiting_half_fov.sin() / self.inspection_scale;
+        let full_distance = 1.1 * self.radius
+            / limiting_half_fov.sin()
+            / (self.inspection_scale * (1.0 + 0.08 * self.control_zoom));
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
             .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * 0.75));
         // Perspective scale is proportional to inverse distance. Interpolating
@@ -113,6 +117,10 @@ impl OrbitCamera {
             distance + 2.0 * self.radius,
         );
         projection * view
+    }
+
+    pub(crate) fn set_control_zoom(&mut self, amount: f32) {
+        self.control_zoom = amount.clamp(0.0, 1.0);
     }
 
     pub(crate) fn interrupt_return(&mut self) {
@@ -215,6 +223,24 @@ impl OrbitDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn control_zoom_enlarges_and_restores_the_device_view() {
+        let mut camera = OrbitCamera::new(
+            Vec3::new(-60.0, -82.5, -20.0),
+            Vec3::new(60.0, 82.5, 3.0),
+            Vec3::new(-45.0, 7.5, 0.0),
+            Vec3::new(45.0, 67.5, 0.0),
+        );
+        let viewport = Vec2::new(1280.0, 720.0);
+        let point = Vec3::new(60.0, 0.0, 0.0);
+        let initial = camera.view_projection(viewport).project_point3(point).x;
+        camera.set_control_zoom(1.0);
+        let enlarged = camera.view_projection(viewport).project_point3(point).x;
+        assert!(enlarged > initial);
+        camera.set_control_zoom(0.0);
+        assert!((camera.view_projection(viewport).project_point3(point).x - initial).abs() < 1e-6);
+    }
 
     #[test]
     fn inspection_scale_rejects_nonfinite_and_clamps_extremes() {
