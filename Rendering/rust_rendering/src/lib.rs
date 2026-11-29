@@ -679,6 +679,19 @@ impl State {
         if self.has_pointer(pointer) {
             self.move_pointer(pointer, position);
             let ended_on_screen = self.hits_screen(position);
+            let ended_on_device = self.hit_device(position).is_some();
+            let body_tap = self.pointer.as_ref().is_some_and(|gesture| {
+                gesture.control.is_none()
+                    && !gesture.started_outside
+                    && !gesture.started_on_screen
+                    && ended_on_device
+                    && !ended_on_screen
+                    && !gesture.drag.has_dragged()
+            });
+            let slider_gesture = self
+                .pointer
+                .as_ref()
+                .is_some_and(|gesture| gesture.control == Some(controls::SLIDER));
             let focus_target = self.pointer.as_ref().and_then(|gesture| {
                 if gesture.control.is_some() {
                     return None;
@@ -699,11 +712,19 @@ impl State {
                 self.screen.activate();
             }
             self.cancel_pointer();
+            if body_tap || slider_gesture {
+                let now = Instant::now();
+                if self.camera.is_focused() {
+                    self.camera.set_focused(false, now);
+                }
+                self.camera.set_controls_view(true, now);
+                self.window.request_redraw();
+            }
             if exit_controls {
                 self.camera.set_controls_view(false, Instant::now());
                 self.window.request_redraw();
             }
-            if let Some(focused) = focus_target {
+            if let Some(focused) = focus_target.filter(|_| !body_tap) {
                 self.camera.set_focused(focused, Instant::now());
                 self.window.request_redraw();
             }

@@ -47,7 +47,7 @@ Escape or click outside the screen to zoom back out. The HTML layer is
 composited over the 3D canvas. A transparent screen-aligned glass treatment
 adds highlights and inset shading while preserving interaction; it is not the
 renderer’s physical glass shader and does not provide per-pixel depth occlusion. In the full-device view, press and hold the modeled controls to see them move.
-Pressing a physical button opens a closer view of the whole device; it stays
+Tapping the device body or using a physical control opens a closer view of the whole device; it stays
 open for further controls. Press Escape or click outside the device to return.
 The four buttons beneath the screen select About, Projects, Resume, and Photos
 from left to right. The numbered buttons also select those pages. Drag the
