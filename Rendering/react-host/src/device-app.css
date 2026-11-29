@@ -86,15 +86,11 @@
 
 @font-face { font-family:'Departure Mono'; src:url('./assets/fonts/DepartureMono-Regular.otf') format('opentype'); font-display:swap; }
 /* Position the labels on the four dark panels using screen-plane coordinates. */
-.device-button-labels { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#fff; font:20px/1 'Departure Mono', monospace; }
+.device-button-labels { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#fff; font:11px/1 'Departure Mono', monospace; }
 .device-button-labels span { position:absolute; left:346.67px; width:80px; height:26.67px; display:flex; align-items:center; justify-content:center; text-shadow:0 0 2px #ffffffb3, 0 0 5px #ffffff70; }
 .device-button-labels span:nth-child(1) { top:480px; }
 .device-button-labels span:nth-child(2) { top:533.33px; }
 .device-button-labels span:nth-child(3) { top:586.67px; }
 .device-button-labels span:nth-child(4) { top:640px; }
 
-/* Scale the mono lettering to fill the panels while keeping long names inside. */
-.device-button-labels b { font:inherit; white-space:nowrap; transform:scale(.95, 1.25); }
-.device-button-labels span:nth-child(2) b { transform:scale(.82, 1.25); }
-.device-button-labels span:nth-child(3) b { transform:scale(.72, 1.25); }
-.device-button-labels span:nth-child(4) b { transform:scale(1, 1.25); }
+.device-button-labels b { font:inherit; white-space:nowrap; }
