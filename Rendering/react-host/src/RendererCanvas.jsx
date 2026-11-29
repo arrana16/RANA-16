@@ -94,7 +94,6 @@ export default function RendererCanvas() {
           <rect className="outline-body" x="3" y="3" width="374" height="514" rx="48" pathLength="1" />
           <path className="outline-details" pathLength="1" d="M3 233 Q3 282 51 282 H329 Q377 282 377 233 M49 47 H331 V235 H49 Z M47 258 H92 M127 258 H172 M207 258 H252 M287 258 H332 M101 321 V414 M54 368 H148 M100 346 A22 22 0 1 0 100 390 A22 22 0 1 0 100 346 M248 337 H296 M248 369 H296 M248 401 H296 M338 328 V452" />
         </svg>
-        <div className="loading-message"><span>Loading</span><div className="loading-pill"><div /></div></div>
       </div>}
       {failed && <p className="renderer-error" role="alert">The RANA-16 renderer could not start. Please refresh to try again.</p>}
     </div>
