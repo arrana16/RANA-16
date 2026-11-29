@@ -44,8 +44,9 @@ WebGL instead of the browser's preferred WebGPU backend.
 The React desktop is projected onto the device screen using the same camera
 matrix as the Rust renderer. Click the screen to zoom in and interact; press
 Escape or use the arrow in the menu bar to zoom back out. The HTML layer is
-composited over the 3D canvas, so it does not receive the glass shader's
-reflections or per-pixel depth occlusion. Physical device controls are not yet
+composited over the 3D canvas. A transparent screen-aligned glass treatment
+adds highlights and inset shading while preserving interaction; it is not the
+renderer’s physical glass shader and does not provide per-pixel depth occlusion. Physical device controls are not yet
 connected to the desktop navigation.
 
 ## Personal desktop content
