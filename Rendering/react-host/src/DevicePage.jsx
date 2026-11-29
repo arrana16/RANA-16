@@ -82,7 +82,7 @@ export default function DevicePage() {
     const canvas = document.getElementById('canvas');
     function handleControl(event) {
       if (!event.detail.pressed) return;
-      const page = { 'button-1': 'about', 'button-2': 'projects', 'button-3': 'resume', 'button-4': 'photos' }[event.detail.control];
+      const page = { l2: 'about', l1: 'projects', r1: 'resume', r2: 'photos', 'button-1': 'about', 'button-2': 'projects', 'button-3': 'resume', 'button-4': 'photos' }[event.detail.control];
       if (page) navigate(page);
     }
     const handleSlider = event => setBrightness(event.detail.value);

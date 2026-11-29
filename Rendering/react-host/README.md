@@ -47,7 +47,8 @@ Escape or click outside the screen to zoom back out. The HTML layer is
 composited over the 3D canvas. A transparent screen-aligned glass treatment
 adds highlights and inset shading while preserving interaction; it is not the
 renderer’s physical glass shader and does not provide per-pixel depth occlusion. In the full-device view, press and hold the modeled controls to see them move.
-The four numbered buttons select About, Projects, Resume, and Photos. Drag the
+The four buttons beneath the screen select About, Projects, Resume, and Photos
+from left to right. The numbered buttons also select those pages. Drag the
 slider to adjust screen brightness; it starts in the middle of its range.
 
 Each control emits a `rana-control` CustomEvent on the canvas on press and
