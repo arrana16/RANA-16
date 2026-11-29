@@ -52,6 +52,11 @@
 .resume-modal-scroll img { display:block; width:100%; max-width:760px; height:auto; margin:auto; box-shadow:0 2px 10px #0004; }
 @media (max-width:600px) { .resume-overlay { padding:10px; }.resume-modal { height:95dvh; }.resume-modal-scroll { padding:10px; } }
 
+/* Size the standalone resume to its page, but let it scroll on short screens. */
+.resume-overlay:not(.embedded) .resume-document-modal { height:auto; max-height:min(92dvh, 1100px); }
+.resume-overlay:not(.embedded) .resume-document-modal .resume-modal-scroll { flex:0 1 auto; }
+@media (max-width:600px) { .resume-overlay:not(.embedded) .resume-document-modal { max-height:calc(100dvh - 20px); } }
+
 /* Keep scroll gestures inside the projected display, including at its edges. */
 .device-html-screen { overscroll-behavior: contain; }
 .project-list, .article-scroll, .gallery-content, .resume-view, .markdown pre { overscroll-behavior: contain; }
