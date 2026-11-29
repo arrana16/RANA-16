@@ -389,6 +389,24 @@ mod tests {
     }
 
     #[test]
+    fn back_button_is_pickable_from_the_front() {
+        let mesh = DeviceMesh::load().unwrap();
+        let hit = mesh
+            .hit_triangles
+            .iter()
+            .filter_map(|(triangle, id)| {
+                crate::screen::ray_distance(Vec3::new(-42.5, -55.0, 100.0), Vec3::NEG_Z, *triangle)
+                    .map(|distance| (distance, *id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(
+            hit.and_then(|(_, id)| id),
+            Some(9),
+            "back button should be pickable"
+        );
+    }
+
+    #[test]
     fn every_control_has_separate_geometry_and_hit_triangles() {
         let mesh = DeviceMesh::load().unwrap();
         assert_eq!(mesh.controls.len(), CONTROL_NAMES.len());

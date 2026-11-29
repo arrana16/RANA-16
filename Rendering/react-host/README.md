@@ -51,7 +51,8 @@ Tapping the device body or using a physical control opens a closer view of the w
 open for further controls. Press Escape or click outside the device to return.
 The four buttons beneath the screen select About, Projects, Resume, and Photos
 from left to right. The directional pad moves the on-screen highlight and the
-center button activates it; on a scrollable reading area, up and down scroll,
+center button activates it. The small button below-left of the D-pad goes back
+from project details, a selected photo, or the resume viewer. On a scrollable reading area, up and down scroll,
 and the center button selects links within the area. The four round buttons open the labeled GitHub, Twitter,
 LinkedIn, and email destinations. The slider scrolls the current
 page by default; press the round button above it to switch between scroll and
