@@ -173,17 +173,9 @@ impl State {
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let size = surface_size(&window);
-        let mut config = surface
+        let config = surface
             .get_default_config(&adapter, size.width, size.height)
             .ok_or_else(|| anyhow::anyhow!("The selected adapter does not support this surface"))?;
-        // Let the host's landscape show through the canvas where supported.
-        let transparent = surface
-            .get_capabilities(&adapter)
-            .alpha_modes
-            .contains(&wgpu::CompositeAlphaMode::PreMultiplied);
-        if transparent {
-            config.alpha_mode = wgpu::CompositeAlphaMode::PreMultiplied;
-        }
         // Match the host's off-white background on both linear and sRGB surfaces.
         let background_channel = |value: u8| {
             let srgb = f64::from(value) / 255.0;
@@ -193,15 +185,11 @@ impl State {
                 srgb
             }
         };
-        let background = if transparent {
-            wgpu::Color::TRANSPARENT
-        } else {
-            wgpu::Color {
-                r: background_channel(230),
-                g: background_channel(228),
-                b: background_channel(222),
-                a: 1.0,
-            }
+        let background = wgpu::Color {
+            r: background_channel(230),
+            g: background_channel(228),
+            b: background_channel(222),
+            a: 1.0,
         };
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
