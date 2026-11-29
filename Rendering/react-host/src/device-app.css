@@ -161,3 +161,59 @@
 .gallery-arrows span { font-size:10px; }
 .showing-place .photo-strip { flex-basis:50px; }
 .showing-place .photo-strip button { flex-basis:40px; }
+
+/* A focused portrait screen fills the phone; landscape keeps the projection. */
+.mobile-zoom-out { display:none; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .device-html-screen[data-focused="true"] { z-index:20; inset:0; width:100%; height:100dvh; transform:none !important; visibility:visible !important; pointer-events:auto !important; padding:max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background:#252b2d; font-size:16px; }
+  .device-html-screen[data-focused="true"]::after { display:none; }
+  .device-html-screen[data-focused="true"] .desktop { border-radius:6px; overflow:hidden; }
+  .device-html-screen[data-focused="true"] .desktop-menu { height:48px; padding:0 10px; gap:8px; font-size:14px; }
+  .device-html-screen[data-focused="true"] .mobile-zoom-out { display:block; min-height:36px; margin-left:auto; padding:0 10px; color:#36545b; border:1px solid #9baaac; border-radius:4px; background:linear-gradient(#fff,#d5ddde); }
+  .device-html-screen[data-focused="true"] .menu-right { display:none; }
+  .device-html-screen[data-focused="true"] .app-window { flex:1; min-height:0; height:auto; margin:10px 10px 0; }
+  .device-html-screen[data-focused="true"] .titlebar { height:42px; font-size:15px; }
+  .device-html-screen[data-focused="true"] .title-back { top:4px; min-height:34px; font-size:13px !important; }
+  .device-html-screen[data-focused="true"] .window-content { height:calc(100% - 42px); }
+  .device-html-screen[data-focused="true"] .dock { flex:none; height:58px; margin:10px; gap:4px; }
+  .device-html-screen[data-focused="true"] .dock button { padding:0 2px; text-align:center; font-size:clamp(9px, 2.8vw, 12px); }
+  .device-html-screen[data-focused="true"] .about-layout { display:block; overflow-y:auto; }
+  .device-html-screen[data-focused="true"] .about-sidebar { width:auto; padding:16px; display:flex; align-items:center; gap:10px; border-right:0; border-bottom:1px solid #c5d0d0; }
+  .device-html-screen[data-focused="true"] .photo-mount { width:88px; height:88px; flex:none; }
+  .device-html-screen[data-focused="true"] .origin, .device-html-screen[data-focused="true"] .location { margin:0; }
+  .device-html-screen[data-focused="true"] .about-copy { padding:18px; font-size:16px; line-height:1.5; }
+  .device-html-screen[data-focused="true"] .about-copy h1 { font-size:23px; }
+  .device-html-screen[data-focused="true"] .projects-layout { flex-direction:column; }
+  .device-html-screen[data-focused="true"] .project-preview { width:100%; padding:12px; border-right:0; border-bottom:1px solid #b4c9c9; }
+  .device-html-screen[data-focused="true"] .project-preview > img { height:clamp(90px, 18vh, 150px); }
+  .device-html-screen[data-focused="true"] .project-preview > strong { font-size:17px; }
+  .device-html-screen[data-focused="true"] .project-preview > span { font-size:14px; }
+  .device-html-screen[data-focused="true"] .preview-heading, .device-html-screen[data-focused="true"] .library-heading { font-size:12px; }
+  .device-html-screen[data-focused="true"] .project-library { min-height:0; }
+  .device-html-screen[data-focused="true"] .project-row { min-height:54px; height:auto; padding:7px 10px; }
+  .device-html-screen[data-focused="true"] .project-row strong { font-size:15px; line-height:20px; }
+  .device-html-screen[data-focused="true"] .project-row span { font-size:12px; }
+  .device-html-screen[data-focused="true"] .article-hero { height:180px; }
+  .device-html-screen[data-focused="true"] .markdown { padding:16px 20px; font-size:16px; }
+  .device-html-screen[data-focused="true"] .gallery-main { flex-direction:column; overflow:auto; }
+  .device-html-screen[data-focused="true"] .map-panel, .device-html-screen[data-focused="true"] .gallery-main.place-open .map-panel { width:100%; padding:10px; }
+  .device-html-screen[data-focused="true"] .map, .device-html-screen[data-focused="true"] .place-open .map { height:110px; }
+  .device-html-screen[data-focused="true"] .map-pin { width:18px; height:18px; }
+  .device-html-screen[data-focused="true"] .map-panel > strong, .device-html-screen[data-focused="true"] .gallery-content > strong { font-size:15px; }
+  .device-html-screen[data-focused="true"] .map-panel p, .device-html-screen[data-focused="true"] .gallery-content p { font-size:13px; }
+  .device-html-screen[data-focused="true"] .filters { height:auto; min-height:48px; overflow-x:auto; }
+  .device-html-screen[data-focused="true"] .filters b, .device-html-screen[data-focused="true"] .filters button, .device-html-screen[data-focused="true"] .filters > span { font-size:12px; white-space:nowrap; }
+  .device-html-screen[data-focused="true"] .filters button { min-height:40px; }
+  .device-html-screen[data-focused="true"] .gallery-content { flex:1; min-height:200px; }
+  .device-html-screen[data-focused="true"] .place-grid button { font-size:14px; }
+  .device-html-screen[data-focused="true"] .place-grid img { height:100px; }
+  .device-html-screen[data-focused="true"] .showing-place .photo-browser { min-height:220px; }
+  .device-html-screen[data-focused="true"] .showing-place .photo-strip { flex-basis:50px; }
+  .device-html-screen[data-focused="true"] .showing-place .photo-strip button { flex-basis:44px; }
+  .device-html-screen[data-focused="true"] .text-button, .device-html-screen[data-focused="true"] .gallery-arrows button { min-height:44px; font-size:14px !important; }
+  .device-html-screen[data-focused="true"] .gallery-status { min-height:28px; font-size:11px; }
+  .device-html-screen[data-focused="true"] .resume-toolbar { height:auto; min-height:52px; gap:6px; flex-wrap:wrap; padding:6px; font-size:12px; }
+  .device-html-screen[data-focused="true"] .resume-toolbar span:nth-child(2) { display:none; }
+  .device-html-screen[data-focused="true"] .resume-expand, .device-html-screen[data-focused="true"] .resume-download { padding:10px 7px; }
+  .device-html-screen[data-focused="true"] .resume-view { padding:10px; }
+}
