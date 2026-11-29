@@ -99,7 +99,8 @@ impl OrbitCamera {
         let limiting_half_fov = half_vertical_fov.min(half_horizontal_fov);
         let full_distance = 1.1 * self.radius
             / limiting_half_fov.sin()
-            / (self.inspection_scale * (1.0 + 0.20 * self.control_zoom));
+            / (self.inspection_scale * (1.0 + 0.20 * self.control_zoom))
+            * if self.portrait_phone { 0.8 } else { 1.0 };
         let screen_width_fraction = if self.portrait_phone { 0.98 } else { 0.75 };
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
             .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * screen_width_fraction));
