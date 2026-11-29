@@ -28,6 +28,8 @@ function Gallery() {
   const [region, setRegion] = useState('All');
   const [selected, setSelected] = useState(null);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoExpanded, setPhotoExpanded] = useState(false);
+  const closePhoto = useCallback(() => setPhotoExpanded(false), []);
   const visible = places.filter(place => region === 'All' || place.region === region);
   const place = visible.find(item => item.id === selected);
   const photoCount = visible.reduce((total, item) => total + item.photos.length, 0);
@@ -56,13 +58,36 @@ function Gallery() {
       </div>
       <div className="gallery-content">{place ? <>
         <button className="text-button" onClick={() => selectPlace(null)}>‹ All places</button>
-        <img className="selected-photo" src={place.photos[photoIndex]} alt={`${place.name}, photo ${photoIndex + 1} of ${place.photos.length}`}/>
-        <div className="photo-strip" aria-label={`${place.name} photos`}>{place.photos.map((photo, index) => <button key={photo} className={photoIndex === index ? 'selected' : ''} onClick={() => setPhotoIndex(index)} aria-label={`Show photo ${index + 1} of ${place.photos.length}`} aria-pressed={photoIndex === index}><img src={photo} alt="" loading="lazy"/></button>)}</div>
-        <div className="gallery-arrows"><button onClick={() => stepPhoto(-1)} disabled={place.photos.length < 2}>‹ Previous</button><span>{photoIndex + 1} / {place.photos.length}</span><button onClick={() => stepPhoto(1)} disabled={place.photos.length < 2}>Next ›</button></div>
+        <div className="photo-browser">
+          <div className="photo-strip" aria-label={`${place.name} photos`}>{place.photos.map((photo, index) => <button key={photo} className={photoIndex === index ? 'selected' : ''} onClick={() => setPhotoIndex(index)} aria-label={`Show photo ${index + 1} of ${place.photos.length}`} aria-pressed={photoIndex === index}><img src={photo} alt="" loading="lazy"/></button>)}</div>
+          <div className="photo-preview">
+            <button className="photo-expand" onClick={() => setPhotoExpanded(true)} aria-label={`Expand ${place.name} photo ${photoIndex + 1}`}><img className="selected-photo" src={place.photos[photoIndex]} alt={`${place.name}, photo ${photoIndex + 1} of ${place.photos.length}`}/><span>⤢</span></button>
+            <div className="gallery-arrows"><button onClick={() => stepPhoto(-1)} disabled={place.photos.length < 2}>‹ Previous</button><span>{photoIndex + 1} / {place.photos.length}</span><button onClick={() => stepPhoto(1)} disabled={place.photos.length < 2}>Next ›</button></div>
+          </div>
+        </div>
       </> : <><strong>{region === 'All' ? 'All places' : region}</strong><div className="place-grid">{visible.map(item => <button key={item.id} onClick={() => selectPlace(item.id)}><img src={item.photos[0]} alt="" loading="lazy"/><span>{item.name} · {item.photos.length}</span></button>)}</div></>}</div>
     </div>
     <div className="gallery-status"><span>RANA-16 photo album</span><span>{photoCount} photos</span></div>
+    {photoExpanded && place && <PhotoViewer place={place} photoIndex={photoIndex} onClose={closePhoto} onStep={stepPhoto}/>}
   </div>;
+}
+function PhotoViewer({ place, photoIndex, onClose, onStep }) {
+  const closeButton = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeButton.current?.focus();
+    function handleKey(event) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
+      if (event.key === 'Tab') {
+        const controls = Array.from(document.querySelectorAll('.photo-modal button:not(:disabled)'));
+        if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
+        else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
+      }
+    }
+    document.addEventListener('keydown', handleKey, true);
+    return () => { document.removeEventListener('keydown', handleKey, true); previousFocus?.focus(); };
+  }, [onClose]);
+  return createPortal(<div className="resume-overlay" onClick={event => { if (event.target === event.currentTarget) onClose(); }}><section className="resume-modal photo-modal" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title"><header><h2 id="photo-modal-title">{place.name} · {photoIndex + 1} / {place.photos.length}</h2><div className="resume-modal-actions"><button ref={closeButton} onClick={onClose} aria-label="Close photo viewer">×</button></div></header><div className="photo-modal-image"><img src={place.photos[photoIndex]} alt={`${place.name}, photo ${photoIndex + 1} of ${place.photos.length}`}/></div><footer><button onClick={() => onStep(-1)} disabled={place.photos.length < 2}>‹ Previous</button><span>{photoIndex + 1} / {place.photos.length}</span><button onClick={() => onStep(1)} disabled={place.photos.length < 2}>Next ›</button></footer></section></div>, document.body);
 }
 function ResumeViewer({ onClose }) {
   const closeButton = useRef(null);
