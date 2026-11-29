@@ -53,8 +53,8 @@ function Gallery() {
             return <button key={item.id} className={`map-pin ${selected === item.id ? 'on' : ''}`} style={{ left: `${x}%`, top: `${y}%` }} onClick={() => selectPlace(item.id)} aria-label={`Show ${item.name}`} aria-pressed={selected === item.id} title={item.name}/>;
           })}
         </div>
-        <strong>{place ? (place.name === place.country ? place.name : `${place.name}, ${place.country}`) : 'A little of everywhere'}</strong>
-        <p>{place ? `${place.photos.length} ${place.photos.length === 1 ? 'photo' : 'photos'}` : 'Pick a pin or photo to explore a place.'}</p>
+        <strong>{place ? (place.name === place.country ? place.name : `${place.name}, ${place.country}`) : 'View my photos'}</strong>
+        <p>{place ? `${place.photos.length} ${place.photos.length === 1 ? 'photo' : 'photos'}` : "Some photos of some places I've been/lived"}</p>
       </div>
       <div className={`gallery-content ${place ? 'showing-place' : ''}`}>{place ? <>
         <button className="text-button" onClick={() => selectPlace(null)}>‹ All places</button>
