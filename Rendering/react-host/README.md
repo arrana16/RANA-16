@@ -50,7 +50,9 @@ renderer’s physical glass shader and does not provide per-pixel depth occlusio
 Tapping the device body or using a physical control opens a closer view of the whole device; it stays
 open for further controls. Press Escape or click outside the device to return.
 The four buttons beneath the screen select About, Projects, Resume, and Photos
-from left to right. The four round buttons open the labeled GitHub, Twitter,
+from left to right. The directional pad moves the on-screen highlight and the
+center button activates it; on a scrollable reading area, up and down scroll,
+and the center button selects links within the area. The four round buttons open the labeled GitHub, Twitter,
 LinkedIn, and email destinations. The slider scrolls the current
 page by default; press the round button above it to switch between scroll and
 brightness. The indicator beside the screen shows the current mode and value.

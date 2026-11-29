@@ -94,3 +94,14 @@
 .device-button-labels span:nth-child(4) { top:640px; }
 
 .device-button-labels b { font:inherit; white-space:nowrap; }
+
+/* Selection driven by the device's directional controls. */
+.device-html-screen [data-control-selected] { outline:2px solid #c87814; outline-offset:-2px; box-shadow:0 0 0 1px #fff, 0 0 5px #b86d1d; }
+.device-html-screen .about-copy a.sxgt { color:#985000; }
+.device-html-screen .about-copy a.ditto { color:#7b8118; }
+/* Keep physical controls available when expanding a resume with the D-pad. */
+.resume-overlay.embedded { position:absolute; padding:10px; }
+.resume-overlay.embedded .resume-modal { width:100%; height:100%; }
+.resume-overlay.embedded .resume-modal-scroll { padding:8px; }
+
+.control-navigation-status { position:fixed; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
