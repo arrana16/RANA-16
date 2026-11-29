@@ -59,3 +59,16 @@ test('entering a reading area reaches its links without activating them', () => 
   navigation.enter();
   assert.equal(activated, 'Article link');
 });
+
+test('up from a small action reaches the wide photo above it', () => {
+  const about = element('About', 180, 300);
+  const next = element('Next', 220, 250);
+  const photo = element('Expand photo', 100, 130, 200, 110);
+  const email = element('Email', 230, 40);
+  const root = rootWith(about, next, photo, email);
+  const navigation = createControlNavigation(() => root, () => {});
+  navigation.move('up');
+  assert.ok(next.hasAttribute('data-control-selected'));
+  navigation.move('up');
+  assert.ok(photo.hasAttribute('data-control-selected'));
+});

@@ -21,7 +21,7 @@ export function createControlNavigation(getRoot, activate) {
     const status = document.getElementById('control-navigation-status');
     if (status) status.textContent = element.getAttribute('aria-label') || element.textContent.trim().replace(/\s+/g, ' ');
     // Scroll only the relevant content pane, never the surrounding document.
-    const pane = element.closest('.project-list, .article-scroll, .gallery-content, .resume-view, .resume-modal-scroll');
+    const pane = element.closest('.project-list, .article-scroll, .photo-strip, .gallery-content, .resume-view, .resume-modal-scroll');
     if (pane && pane !== element) {
       const bounds = pane.getBoundingClientRect();
       const rect = element.getBoundingClientRect();
@@ -60,7 +60,7 @@ export function createControlNavigation(getRoot, activate) {
       for (const option of options) {
         if (option === selected || option.contains(selected) || (selected.contains(option) && !selected.hasAttribute('data-control-scroll'))) continue;
         const next = option.getBoundingClientRect();
-        const pane = option.closest('.project-list, .article-scroll, .gallery-content, .resume-view, .resume-modal-scroll');
+        const pane = option.closest('.project-list, .article-scroll, .photo-strip, .gallery-content, .resume-view, .resume-modal-scroll');
         if (pane && !pane.contains(selected)) {
           const bounds = pane.getBoundingClientRect();
           if (next.bottom <= bounds.top || next.top >= bounds.bottom) continue;
@@ -69,7 +69,11 @@ export function createControlNavigation(getRoot, activate) {
         const deltaY = (next.top + next.bottom) / 2 - y;
         const forward = deltaX * dx + deltaY * dy;
         if (forward <= 1) continue;
-        const sideways = Math.abs(deltaX * dy - deltaY * dx);
+        // Use distance to the target's edge on the cross-axis, so a wide
+        // photo preview above a small button is treated as directly above it.
+        const sideways = dy !== 0
+          ? Math.max(next.left - x, 0, x - next.right)
+          : Math.max(next.top - y, 0, y - next.bottom);
         // Favour targets in the intended direction, while still allowing turns.
         const score = forward + sideways * 2.5 + sideways * sideways / forward;
         if (score < bestScore) { best = option; bestScore = score; }

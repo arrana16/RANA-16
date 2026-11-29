@@ -1,0 +1,152 @@
+[
+  {
+    "id": "calgary",
+    "name": "Calgary",
+    "country": "Canada",
+    "region": "North America",
+    "x": 18.3,
+    "y": 21.6,
+    "photos": [
+      "calgary-01.jpg",
+      "calgary-02.jpg",
+      "calgary-03.jpg",
+      "calgary-04.jpg",
+      "calgary-05.jpg"
+    ]
+  },
+  {
+    "id": "toronto",
+    "name": "Toronto",
+    "country": "Canada",
+    "region": "North America",
+    "x": 28.0,
+    "y": 25.8,
+    "photos": [
+      "toronto-01.jpg",
+      "toronto-02.jpg",
+      "toronto-03.jpg",
+      "toronto-04.jpg",
+      "toronto-05.jpg",
+      "toronto-06.jpg"
+    ]
+  },
+  {
+    "id": "new-york",
+    "name": "New York",
+    "country": "USA",
+    "region": "North America",
+    "x": 29.4,
+    "y": 27.4,
+    "photos": [
+      "new-york-01.jpg",
+      "new-york-02.jpg",
+      "new-york-03.jpg",
+      "new-york-04.jpg",
+      "new-york-05.jpg",
+      "new-york-06.jpg",
+      "new-york-07.jpg",
+      "new-york-08.jpg"
+    ]
+  },
+  {
+    "id": "chicago",
+    "name": "Chicago",
+    "country": "USA",
+    "region": "North America",
+    "x": 25.7,
+    "y": 26.7,
+    "photos": [
+      "chicago-01.jpg",
+      "chicago-02.jpg",
+      "chicago-03.jpg"
+    ]
+  },
+  {
+    "id": "los-angeles",
+    "name": "Los Angeles",
+    "country": "USA",
+    "region": "North America",
+    "x": 17.2,
+    "y": 31.1,
+    "photos": [
+      "los-angeles-01.jpg",
+      "los-angeles-02.jpg"
+    ]
+  },
+  {
+    "id": "san-francisco",
+    "name": "San Francisco",
+    "country": "USA",
+    "region": "North America",
+    "x": 16.0,
+    "y": 29.0,
+    "photos": [
+      "san-francisco-01.jpg"
+    ]
+  },
+  {
+    "id": "washington",
+    "name": "Washington",
+    "country": "USA",
+    "region": "North America",
+    "x": 28.6,
+    "y": 28.4,
+    "photos": [
+      "washington-01.jpg",
+      "washington-02.jpg"
+    ]
+  },
+  {
+    "id": "london",
+    "name": "London",
+    "country": "UK",
+    "region": "Europe",
+    "x": 50.0,
+    "y": 21.4,
+    "photos": [
+      "london-01.jpg",
+      "london-02.jpg",
+      "london-03.jpg",
+      "london-04.jpg",
+      "london-05.jpg",
+      "london-06.jpg",
+      "london-07.jpg"
+    ]
+  },
+  {
+    "id": "saudi-arabia",
+    "name": "Saudi Arabia",
+    "country": "Saudi Arabia",
+    "region": "Asia",
+    "x": 63.9,
+    "y": 35.4,
+    "photos": [
+      "saudi-arabia-01.jpg",
+      "saudi-arabia-02.jpg",
+      "saudi-arabia-03.jpg",
+      "saudi-arabia-04.jpg",
+      "saudi-arabia-05.jpg"
+    ]
+  },
+  {
+    "id": "japan",
+    "name": "Japan",
+    "country": "Japan",
+    "region": "Asia",
+    "x": 88.2,
+    "y": 30.4,
+    "photos": [
+      "japan-01.jpg",
+      "japan-02.jpg",
+      "japan-03.jpg",
+      "japan-04.jpg",
+      "japan-05.jpg",
+      "japan-06.jpg",
+      "japan-07.jpg",
+      "japan-08.jpg",
+      "japan-09.jpg",
+      "japan-10.jpg",
+      "japan-11.jpg"
+    ]
+  }
+]
