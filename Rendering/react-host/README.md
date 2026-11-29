@@ -79,11 +79,10 @@ sanitized in the browser. The initial entries are provisional summaries from
 public GitHub repository metadata and READMEs, so edit them as desired. Rebuild
 or restart the dev server after adding files.
 
-### Adding gallery places
+### Gallery photos
 
-The `places` array in `src/gallery-data.js` holds each placeholder
-location, region, map position, image URL, caption, and note. Add an entry with a
-unique `id`; region filters and previous/next navigation derive from the array.
-Map `x` and `y` are percentages on the included world map. `photo` can be a
-local asset or a public HTTPS URL, including an R2 public URL. The current
-photos and locations are samples, not a record of travel.
+`src/gallery-places.json` groups the RANA-16 album photos by destination. Its
+map positions are approximate destination coordinates expressed as percentages
+on the world map. Photos live in `public/assets/gallery` and have their embedded
+metadata removed. Add filenames to a place's `photos` array to include them;
+the region filters and photo navigation are generated from this data.
