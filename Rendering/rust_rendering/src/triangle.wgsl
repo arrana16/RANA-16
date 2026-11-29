@@ -72,13 +72,13 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
     // When the camera is on the unlit side, the cast shadow falls toward the
     // camera, not onto the virtual backdrop behind the device.
     let incidence = dot(camera.background_plane.xyz, camera.light_direction.xyz);
-    if incidence <= 0.70 {
+    if incidence <= 0.35 {
         return vec4<f32>(0.0);
     }
     // A camera-facing backdrop is an approximation. At grazing incidence its
     // projected shadow becomes arbitrarily large, so fade it before it can
     // sweep across the shot. Direct shadows on the device remain unaffected.
-    let backdrop_shadow_fade = smoothstep(0.70, 0.90, incidence);
+    let backdrop_shadow_fade = smoothstep(0.35, 0.85, incidence);
     let near_h = camera.inverse_view_projection * vec4<f32>(input.clip, 0.0, 1.0);
     let far_h = camera.inverse_view_projection * vec4<f32>(input.clip, 1.0, 1.0);
     let near = near_h.xyz / near_h.w;
@@ -88,14 +88,19 @@ fn background_fragment(input: BackgroundOutput) -> @location(0) vec4<f32> {
     let light_position = project_from_light(near + direction * distance);
     let uv = vec2<f32>(0.5 + 0.5 * light_position.x, 0.5 - 0.5 * light_position.y);
     let texel = 1.0 / vec2<f32>(textureDimensions(shadow_map));
+    // A weighted, overlapping filter avoids the visible bands produced by
+    // sparsely spaced shadow samples against the light landscape background.
     var visibility = 0.0;
+    var weight_sum = 0.0;
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
-            visibility += textureSampleCompare(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel * 3.5, light_position.z - 0.0002);
+            let weight = f32(3 - abs(x)) * f32(3 - abs(y));
+            visibility += weight * textureSampleCompare(shadow_map, shadow_sampler, uv + vec2<f32>(f32(x), f32(y)) * texel * 1.5, light_position.z - 0.0002);
+            weight_sum += weight;
         }
     }
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && light_position.z >= 0.0 && light_position.z <= 1.0;
-    return vec4<f32>(0.25, 0.23, 0.20, select(0.0, (1.0 - visibility / 25.0) * 0.20 * backdrop_shadow_fade, inside));
+    return vec4<f32>(0.22, 0.24, 0.22, select(0.0, (1.0 - visibility / weight_sum) * 0.16 * backdrop_shadow_fade, inside));
 }
 
 @vertex
