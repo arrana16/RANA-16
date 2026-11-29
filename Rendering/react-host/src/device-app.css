@@ -95,3 +95,13 @@
 .photo-modal footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; color:#36545b; }
 .photo-modal footer button { border:1px solid #9baaac; border-radius:4px; background:linear-gradient(#fff,#d5ddde); color:#36545b; padding:6px 10px; }
 .photo-modal footer button:disabled { opacity:.4; }
+/* Give the selected photo most of the atlas window while keeping the map visible. */
+.gallery-main.place-open .map-panel { width:27%; padding:7px; }
+.place-open .map { height:64px; }
+.place-open .map-panel > strong { margin-top:6px; }
+.gallery-content.showing-place { display:flex; flex-direction:column; overflow:hidden; padding:6px 7px; }
+.showing-place > .text-button { flex:none; align-self:flex-start; }
+.showing-place .photo-browser { flex:1; height:auto; min-height:0; }
+.showing-place .photo-strip { flex-basis:42px; }
+.showing-place .photo-strip button { flex-basis:33px; }
+.showing-place .photo-preview { min-height:0; }

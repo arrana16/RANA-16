@@ -42,7 +42,7 @@ function Gallery() {
 
   return <div className="gallery">
     <div className="filters"><b>REGION</b>{['All', ...new Set(places.map(p => p.region))].map(item => <button className={region === item ? 'on' : ''} key={item} onClick={() => changeRegion(item)} aria-pressed={region === item}>{item}</button>)}<span>{visible.length} places</span></div>
-    <div className="gallery-main">
+    <div className={`gallery-main ${place ? 'place-open' : ''}`}>
       <div className="map-panel">
         <div className="map">
           <img className="map-artwork" src={`${assets}map.svg`} alt="" style={{ transform: mapTransform }}/>
@@ -56,7 +56,7 @@ function Gallery() {
         <strong>{place ? (place.name === place.country ? place.name : `${place.name}, ${place.country}`) : 'A little of everywhere'}</strong>
         <p>{place ? `${place.photos.length} ${place.photos.length === 1 ? 'photo' : 'photos'}` : 'Pick a pin or photo to explore a place.'}</p>
       </div>
-      <div className="gallery-content">{place ? <>
+      <div className={`gallery-content ${place ? 'showing-place' : ''}`}>{place ? <>
         <button className="text-button" onClick={() => selectPlace(null)}>‹ All places</button>
         <div className="photo-browser">
           <div className="photo-strip" aria-label={`${place.name} photos`}>{place.photos.map((photo, index) => <button key={photo} className={photoIndex === index ? 'selected' : ''} onClick={() => setPhotoIndex(index)} aria-label={`Show photo ${index + 1} of ${place.photos.length}`} aria-pressed={photoIndex === index}><img src={photo} alt="" loading="lazy"/></button>)}</div>
@@ -67,7 +67,7 @@ function Gallery() {
         </div>
       </> : <><strong>{region === 'All' ? 'All places' : region}</strong><div className="place-grid">{visible.map(item => <button key={item.id} onClick={() => selectPlace(item.id)}><img src={item.photos[0]} alt="" loading="lazy"/><span>{item.name} · {item.photos.length}</span></button>)}</div></>}</div>
     </div>
-    <div className="gallery-status"><span>RANA-16 photo album</span><span>{photoCount} photos</span></div>
+    {!place && <div className="gallery-status"><span>RANA-16 photo album</span><span>{photoCount} photos</span></div>}
     {photoExpanded && place && <PhotoViewer place={place} photoIndex={photoIndex} onClose={closePhoto} onStep={stepPhoto}/>}
   </div>;
 }
