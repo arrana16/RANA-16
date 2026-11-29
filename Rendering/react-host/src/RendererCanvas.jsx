@@ -61,7 +61,7 @@ export default function RendererCanvas() {
     <>
       <canvas
         id="canvas"
-        aria-label="RANA-16 device. Drag to orbit. Tap the device for a closer controls view, or drag the slider to adjust screen brightness. Click the screen to zoom in and interact with the website. Click outside the screen or press Escape to zoom out."
+        aria-label="RANA-16 device. Drag to orbit. Tap the device for a closer controls view, drag the slider to scroll, and press the button above it to switch to brightness. Click the screen to zoom in and interact with the website. Click outside the screen or press Escape to zoom out."
         tabIndex={0}
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         onKeyDown={(event) => {

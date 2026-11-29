@@ -99,6 +99,7 @@ pub struct State {
     controls: Vec<ControlMesh>,
     control_animations: Vec<controls::PressAnimation>,
     slider_value: f32,
+    slider_animation: Option<(f32, f32, Instant)>,
     control_amounts: Vec<f32>,
     hit_triangles: Vec<([glam::Vec3; 3], Option<usize>)>,
     vertex_buffer: wgpu::Buffer,
@@ -514,7 +515,8 @@ impl State {
             control_animations: (0..CONTROL_NAMES.len())
                 .map(|_| controls::PressAnimation::default())
                 .collect(),
-            slider_value: 0.5,
+            slider_value: 1.0,
+            slider_animation: None,
             control_amounts: vec![0.0; CONTROL_NAMES.len()],
             hit_triangles: mesh.hit_triangles,
             vertex_buffer,
@@ -622,6 +624,9 @@ impl State {
         let started_outside = self.hit_device(position).is_none();
         let started_on_screen = self.hits_screen(position);
         let started_on_button = self.camera.is_focused() && self.hits_screen_button(position);
+        if control == Some(controls::SLIDER) {
+            self.slider_animation = None;
+        }
         let slider_grab = if control == Some(controls::SLIDER) {
             self.pointer_front(position)
                 .map(|point| point.y - (-65.0 + controls::slider_offset(self.slider_value)))
@@ -832,6 +837,7 @@ impl State {
     }
 
     fn set_slider_value(&mut self, value: f32) {
+        self.slider_animation = None;
         if (self.slider_value - value).abs() < 0.0001 {
             return;
         }
@@ -843,6 +849,37 @@ impl State {
             let detail = js_sys::Object::new();
             let _ = js_sys::Reflect::set(&detail, &"value".into(), &value.into());
             self.dispatch_control_event("rana-slider", &detail);
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn animate_slider_to(&mut self, value: f32) {
+        if self
+            .slider_animation
+            .is_some_and(|(_, target, _)| (target - value).abs() < 0.001)
+        {
+            return;
+        }
+        if (self.slider_value - value).abs() < 0.001 {
+            self.slider_animation = None;
+            return;
+        }
+        self.slider_animation = Some((self.slider_value, value, Instant::now()));
+        self.window.request_redraw();
+    }
+
+    fn advance_slider(&mut self, now: Instant) {
+        let Some((from, target, start)) = self.slider_animation else {
+            return;
+        };
+        let (value, active) =
+            controls::slider_animation_value(from, target, now.duration_since(start).as_secs_f32());
+        self.slider_value = value;
+        self.update_control_geometry(controls::SLIDER, 0.0);
+        if active {
+            self.window.request_redraw();
+        } else {
+            self.slider_animation = None;
         }
     }
 
@@ -966,10 +1003,17 @@ impl State {
             "visibility: hidden; pointer-events: none".to_owned()
         };
         let _ = screen.set_attribute("style", &style);
+        if let Some(indicator) = document.get_element_by_id("device-side-indicator") {
+            let _ = indicator.set_attribute(
+                "style",
+                &style.replace("pointer-events: auto", "pointer-events: none"),
+            );
+        }
     }
 
     pub fn render(&mut self) {
         self.animate_controls(Instant::now());
+        self.advance_slider(Instant::now());
         let Some(depth_view) = self.depth_view.as_ref() else {
             return;
         };
@@ -1106,25 +1150,36 @@ impl State {
     }
 }
 
+#[allow(dead_code)]
+enum AppEvent {
+    Ready(Box<State>),
+    #[cfg(target_arch = "wasm32")]
+    SetSlider(f32),
+}
+
 pub struct App {
     #[cfg(target_arch = "wasm32")]
-    proxy: Option<winit::event_loop::EventLoopProxy<State>>,
+    proxy: Option<winit::event_loop::EventLoopProxy<AppEvent>>,
+    #[cfg(target_arch = "wasm32")]
+    slider_listener: Option<wasm_bindgen::closure::Closure<dyn FnMut(web_sys::CustomEvent)>>,
     state: Option<State>,
 }
 
 impl App {
-    pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<State>) -> Self {
+    fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<AppEvent>) -> Self {
         #[cfg(target_arch = "wasm32")]
         let proxy = Some(event_loop.create_proxy());
         Self {
             state: None,
             #[cfg(target_arch = "wasm32")]
             proxy,
+            #[cfg(target_arch = "wasm32")]
+            slider_listener: None,
         }
     }
 }
 
-impl ApplicationHandler<State> for App {
+impl ApplicationHandler<AppEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         #[allow(unused_mut)]
         let mut window_attributes = Window::default_attributes();
@@ -1139,6 +1194,22 @@ impl ApplicationHandler<State> for App {
             let window = wgpu::web_sys::window().unwrap_throw();
             let document = window.document().unwrap_throw();
             let canvas = document.get_element_by_id(CANVAS_ID).unwrap_throw();
+            let event_proxy = self.proxy.as_ref().unwrap().clone();
+            let listener =
+                wasm_bindgen::closure::Closure::wrap(Box::new(move |event: web_sys::CustomEvent| {
+                    if let Some(value) = event.detail().as_f64().filter(|value| value.is_finite()) {
+                        let _ = event_proxy
+                            .send_event(AppEvent::SetSlider((value as f32).clamp(0.0, 1.0)));
+                    }
+                })
+                    as Box<dyn FnMut(web_sys::CustomEvent)>);
+            canvas
+                .add_event_listener_with_callback(
+                    "rana-set-slider",
+                    listener.as_ref().unchecked_ref(),
+                )
+                .unwrap_throw();
+            self.slider_listener = Some(listener);
             let html_canvas_element = canvas.unchecked_into();
             window_attributes = window_attributes
                 .with_canvas(Some(html_canvas_element))
@@ -1163,11 +1234,11 @@ impl ApplicationHandler<State> for App {
                 wasm_bindgen_futures::spawn_local(async move {
                     assert!(
                         proxy
-                            .send_event(
+                            .send_event(AppEvent::Ready(Box::new(
                                 State::new(window)
                                     .await
                                     .expect("Unable to create canvas!!!")
-                            )
+                            )))
                             .is_ok()
                     )
                 });
@@ -1176,13 +1247,29 @@ impl ApplicationHandler<State> for App {
     }
 
     #[allow(unused_mut)]
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut event: State) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            event.resize_surface();
-            event.window.request_redraw();
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: AppEvent) {
+        match event {
+            AppEvent::Ready(mut state) => {
+                #[cfg(target_arch = "wasm32")]
+                {
+                    state.resize_surface();
+                    state.window.request_redraw();
+                }
+                self.state = Some(*state);
+            }
+            #[cfg(target_arch = "wasm32")]
+            AppEvent::SetSlider(value) => {
+                if let Some(state) = &mut self.state {
+                    if !state
+                        .pointer
+                        .as_ref()
+                        .is_some_and(|gesture| gesture.control == Some(controls::SLIDER))
+                    {
+                        state.animate_slider_to(value);
+                    }
+                }
+            }
         }
-        self.state = Some(event);
     }
 
     fn window_event(

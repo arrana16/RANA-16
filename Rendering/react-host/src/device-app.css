@@ -70,3 +70,16 @@
     linear-gradient(180deg, rgba(255, 255, 255, .04), transparent 24%, rgba(0, 23, 31, .08));
   box-shadow: inset 0 1px 3px rgba(0, 21, 28, .35), inset 0 -2px 4px rgba(0, 21, 28, .3), inset 2px 0 4px rgba(0, 21, 28, .13), inset -2px 0 4px rgba(0, 21, 28, .13);
 }
+
+/* Scroll position is displayed on the bezel; content remains scrollable. */
+.project-list, .article-scroll, .gallery-content, .resume-view { scrollbar-width:none; }
+.project-list::-webkit-scrollbar, .article-scroll::-webkit-scrollbar, .gallery-content::-webkit-scrollbar, .resume-view::-webkit-scrollbar { display:none; }
+
+/* A compact LED strip projected onto the device's right-hand bezel. */
+.device-side-indicator { position:fixed; top:0; left:0; width:480px; height:320px; transform-origin:0 0; visibility:hidden; pointer-events:none; color:#e3efea; }
+.side-track { position:absolute; left:517px; top:21px; width:10px; height:242px; display:flex; flex-direction:column; gap:2px; }
+.side-track i { flex:1; min-height:0; background:#d5eddf12; }
+.side-track i.lit { background:#d4f0e4; box-shadow:0 0 3px #a9e0c66b; }
+.side-track.brightness i.lit { background:#ffe5a4; box-shadow:0 0 3px #f6bf5a70; }
+.side-mode { position:absolute; left:509px; top:276px; width:26px; display:flex; justify-content:center; }
+.side-mode svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 2px #b5e9ce80); }

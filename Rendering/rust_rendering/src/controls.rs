@@ -54,6 +54,12 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+pub(crate) fn slider_animation_value(from: f32, target: f32, elapsed: f32) -> (f32, bool) {
+    let progress = (elapsed / 0.3).clamp(0.0, 1.0);
+    let eased = 1.0 - (1.0 - progress).powi(3);
+    (from + (target - from) * eased, progress < 1.0)
+}
+
 pub(crate) fn slider_offset(value: f32) -> f32 {
     (SLIDER_TOP - SLIDER_BOTTOM) * value.clamp(0.0, 1.0)
 }
@@ -101,6 +107,14 @@ mod tests {
             press.sample(start + Duration::from_millis(220)),
             (0.0, false)
         );
+    }
+
+    #[test]
+    fn slider_eases_to_its_new_position() {
+        assert_eq!(slider_animation_value(1.0, 0.0, 0.0), (1.0, true));
+        let (middle, active) = slider_animation_value(1.0, 0.0, 0.15);
+        assert!(active && middle > 0.0 && middle < 0.5);
+        assert_eq!(slider_animation_value(1.0, 0.0, 0.3), (0.0, false));
     }
 
     #[test]
