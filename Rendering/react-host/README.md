@@ -43,7 +43,7 @@ WebGL instead of the browser's preferred WebGPU backend.
 
 The React desktop is projected onto the device screen using the same camera
 matrix as the Rust renderer. Click the screen to zoom in and interact; press
-Escape or use the arrow in the menu bar to zoom back out. The HTML layer is
+Escape to zoom back out. The HTML layer is
 composited over the 3D canvas. A transparent screen-aligned glass treatment
 adds highlights and inset shading while preserving interaction; it is not the
 renderer’s physical glass shader and does not provide per-pixel depth occlusion. Physical device controls are not yet
@@ -52,7 +52,7 @@ connected to the desktop navigation.
 ## Personal desktop content
 
 The projected screen opens the Aqua desktop with About, Projects, Resume, and
-Photos. Escape (or the arrow in the menu bar) returns to the device view. The résumé uses `public/assets/resume.pdf` and a rendered preview image at
+Photos. Escape returns to the device view. The résumé uses `public/assets/resume.pdf` and a rendered preview image at
 `public/assets/resume-preview.png`. When replacing the PDF, regenerate the
 preview with `pdftoppm -f 1 -l 1 -r 150 -png -singlefile public/assets/resume.pdf public/assets/resume-preview`.
 
