@@ -27,6 +27,7 @@ pub(crate) struct OrbitCamera {
     focus: f32,
     focus_target: bool,
     focus_animation: Option<(f32, Instant)>,
+    portrait_phone: bool,
 }
 
 impl OrbitCamera {
@@ -87,6 +88,7 @@ impl OrbitCamera {
             focus: 0.0,
             focus_target: false,
             focus_animation: None,
+            portrait_phone: false,
         }
     }
 
@@ -98,8 +100,9 @@ impl OrbitCamera {
         let full_distance = 1.1 * self.radius
             / limiting_half_fov.sin()
             / (self.inspection_scale * (1.0 + 0.20 * self.control_zoom));
+        let screen_width_fraction = if self.portrait_phone { 0.98 } else { 0.75 };
         let screen_distance = (self.screen_size.y / (2.0 * half_vertical_fov.tan() * 0.60))
-            .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * 0.75));
+            .max(self.screen_size.x / (2.0 * half_horizontal_fov.tan() * screen_width_fraction));
         // Perspective scale is proportional to inverse distance. Interpolating
         // that scale avoids a late acceleration as the camera nears the screen.
         let full_screen_distance = full_distance + self.target.z - self.screen_center.z;
@@ -128,6 +131,10 @@ impl OrbitCamera {
             self.controls_target = enabled;
             self.controls_animation = Some((self.control_zoom, now));
         }
+    }
+
+    pub(crate) fn set_portrait_phone(&mut self, portrait_phone: bool) {
+        self.portrait_phone = portrait_phone;
     }
 
     pub(crate) fn interrupt_return(&mut self) {
@@ -243,6 +250,28 @@ impl OrbitDrag {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portrait_phone_focus_fills_width_without_changing_landscape() {
+        let mut camera = OrbitCamera::new(
+            Vec3::new(-60.0, -82.5, -20.0),
+            Vec3::new(60.0, 82.5, 3.0),
+            Vec3::new(-45.0, 7.5, 0.0),
+            Vec3::new(45.0, 67.5, 0.0),
+        );
+        let start = Instant::now();
+        camera.set_focused(true, start);
+        camera.advance(start + FOCUS_DURATION);
+        let portrait = Vec2::new(390.0, 844.0);
+        let right = Vec3::new(45.0, 37.5, 0.0);
+        let normal_width = camera.view_projection(portrait).project_point3(right).x;
+        camera.set_portrait_phone(true);
+        let phone_width = camera.view_projection(portrait).project_point3(right).x;
+        assert!(phone_width > normal_width);
+        assert!((phone_width - 0.98).abs() < 0.01);
+        camera.set_portrait_phone(false);
+        assert!((camera.view_projection(portrait).project_point3(right).x - normal_width).abs() < 1e-6);
+    }
 
     #[test]
     fn control_zoom_enlarges_and_restores_the_device_view() {

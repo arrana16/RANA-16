@@ -538,6 +538,8 @@ impl State {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
+        let logical_width = width as f64 / self.window.scale_factor();
+        self.camera.set_portrait_phone(logical_width <= 600.0 && width < height);
         if width == self.config.width && height == self.config.height {
             if self.depth_view.is_some() {
                 return;
@@ -971,10 +973,6 @@ impl State {
         let Some(screen) = document.get_element_by_id("device-html-screen") else {
             return;
         };
-        let _ = screen.set_attribute(
-            "data-focused",
-            if self.camera.is_focused() { "true" } else { "false" },
-        );
         let (min, max) = self.screen.surface.bounds();
         let origin = projection * glam::Vec4::new(min.x, max.y, min.z, 1.0);
         let x = projection * glam::Vec4::new((max.x - min.x) / 480.0, 0.0, 0.0, 0.0);
