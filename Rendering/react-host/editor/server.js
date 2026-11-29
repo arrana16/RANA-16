@@ -7,7 +7,8 @@ import { parseDocument } from 'yaml';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const projects = path.resolve(root, '../src/projects');
-const port = Number(process.env.EDITOR_PORT || 4174);
+let port = Number(process.env.EDITOR_PORT || 4174);
+const startingPort = port;
 const version = text => createHash('sha256').update(text).digest('hex');
 const valid = name => typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(name);
 function parse(source) {
@@ -66,4 +67,14 @@ const server = http.createServer(async (req, res) => {
     send(res, 404, { error: 'Not found' });
   } catch (error) { send(res, 500, { error: error.message }); }
 });
-server.listen(port, '127.0.0.1', () => console.log(`Project editor: http://localhost:${port}`));
+server.on('error', error => {
+  if (error.code === 'EADDRINUSE' && port < startingPort + 20 && port < 65535) {
+    console.log(`Port ${port} is in use; trying ${port + 1}.`);
+    server.listen(++port, '127.0.0.1');
+  } else {
+    console.error(`Could not start project editor: ${error.message}`);
+    process.exitCode = 1;
+  }
+});
+server.on('listening', () => console.log(`Project editor: http://localhost:${port}`));
+server.listen(port, '127.0.0.1');

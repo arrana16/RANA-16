@@ -91,7 +91,8 @@ preview with `pdftoppm -f 1 -l 1 -r 150 -png -singlefile public/assets/resume.pd
 ### Project editor
 
 Run `npm install` once, then `npm run editor` and open the local URL printed in
-the terminal. The editor lets you create, edit, preview, and delete projects in
+the terminal. If the default port is in use, the editor chooses another one.
+The editor lets you create, edit, preview, and delete projects in
 `src/projects`. Saving updates the Markdown files directly; it does not publish
 the site. Restart or rebuild the site after adding a project.
 
