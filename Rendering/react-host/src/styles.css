@@ -11,6 +11,18 @@ body,
   margin: 0;
 }
 
+body {
+  background: #e6e4de;
+}
+
+#root {
+  background-image: linear-gradient(to bottom, #e6e4de 0%, rgba(230, 228, 222, .65) 30%, rgba(230, 228, 222, .55) 100%), url('/rocky-mountains.png');
+  background-position: center bottom;
+  background-size: 100% min(55vh, 650px);
+  background-repeat: no-repeat;
+  background-blend-mode: normal, luminosity;
+}
+
 canvas {
   display: block;
   width: 100%;
