@@ -7,6 +7,7 @@ import { parseDocument } from 'yaml';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const projects = path.resolve(root, '../src/projects');
+await mkdir(projects, { recursive: true });
 let port = Number(process.env.EDITOR_PORT || 4174);
 const startingPort = port;
 const version = text => createHash('sha256').update(text).digest('hex');
