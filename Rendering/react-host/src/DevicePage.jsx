@@ -34,7 +34,35 @@ function Gallery() {
   function selectPlace(id) { setSelected(id); setPhotoIndex(0); }
   function changeRegion(value) { setRegion(value); selectPlace(null); }
   function stepPhoto(direction) { setPhotoIndex(index => (index + direction + place.photos.length) % place.photos.length); }
-  return <div className="gallery"><div className="filters"><b>REGION</b>{['All', ...new Set(places.map(p => p.region))].map(item => <button className={region === item ? 'on' : ''} key={item} onClick={() => changeRegion(item)} aria-pressed={region === item}>{item}</button>)}<span>{visible.length} places</span></div><div className="gallery-main"><div className="map-panel"><div className="map"><img src={`${assets}map.svg`} alt=""/>{visible.map(item => <button key={item.id} className={`map-pin ${selected === item.id ? 'on' : ''}`} style={{ left: `${item.x}%`, top: `${item.y}%` }} onClick={() => selectPlace(item.id)} aria-label={`Show ${item.name}`} aria-pressed={selected === item.id} title={item.name}/>)}</div><strong>{place ? (place.name === place.country ? place.name : `${place.name}, ${place.country}`) : 'A little of everywhere'}</strong><p>{place ? `${place.photos.length} ${place.photos.length === 1 ? 'photo' : 'photos'}` : 'Pick a pin or photo to explore a place.'}</p></div><div className="gallery-content">{place ? <><button className="text-button" onClick={() => selectPlace(null)}>‹ All places</button><img className="selected-photo" src={place.photos[photoIndex]} alt={`${place.name}, photo ${photoIndex + 1} of ${place.photos.length}`}/><p>{place.name} · {photoIndex + 1} / {place.photos.length}</p><div className="gallery-arrows"><button onClick={() => stepPhoto(-1)} disabled={place.photos.length < 2}>‹ Previous</button><button onClick={() => stepPhoto(1)} disabled={place.photos.length < 2}>Next ›</button></div></> : <><strong>{region === 'All' ? 'All places' : region}</strong><div className="place-grid">{visible.map(item => <button key={item.id} onClick={() => selectPlace(item.id)}><img src={item.photos[0]} alt="" loading="lazy"/><span>{item.name} · {item.photos.length}</span></button>)}</div></>}</div></div><div className="gallery-status"><span>RANA-16 photo album</span><span>{photoCount} photos</span></div></div>;
+  const mapTransform = place
+    ? `translate(${50 - place.x * 3}%, ${50 - place.y * 3}%) scale(3)`
+    : 'translate(0, 0) scale(1)';
+
+  return <div className="gallery">
+    <div className="filters"><b>REGION</b>{['All', ...new Set(places.map(p => p.region))].map(item => <button className={region === item ? 'on' : ''} key={item} onClick={() => changeRegion(item)} aria-pressed={region === item}>{item}</button>)}<span>{visible.length} places</span></div>
+    <div className="gallery-main">
+      <div className="map-panel">
+        <div className="map">
+          <img className="map-artwork" src={`${assets}map.svg`} alt="" style={{ transform: mapTransform }}/>
+          {visible.map(item => {
+            const x = place ? 50 + (item.x - place.x) * 3 : item.x;
+            const y = place ? 50 + (item.y - place.y) * 3 : item.y;
+            if (x < 0 || x > 100 || y < 0 || y > 100) return null;
+            return <button key={item.id} className={`map-pin ${selected === item.id ? 'on' : ''}`} style={{ left: `${x}%`, top: `${y}%` }} onClick={() => selectPlace(item.id)} aria-label={`Show ${item.name}`} aria-pressed={selected === item.id} title={item.name}/>;
+          })}
+        </div>
+        <strong>{place ? (place.name === place.country ? place.name : `${place.name}, ${place.country}`) : 'A little of everywhere'}</strong>
+        <p>{place ? `${place.photos.length} ${place.photos.length === 1 ? 'photo' : 'photos'}` : 'Pick a pin or photo to explore a place.'}</p>
+      </div>
+      <div className="gallery-content">{place ? <>
+        <button className="text-button" onClick={() => selectPlace(null)}>‹ All places</button>
+        <img className="selected-photo" src={place.photos[photoIndex]} alt={`${place.name}, photo ${photoIndex + 1} of ${place.photos.length}`}/>
+        <div className="photo-strip" aria-label={`${place.name} photos`}>{place.photos.map((photo, index) => <button key={photo} className={photoIndex === index ? 'selected' : ''} onClick={() => setPhotoIndex(index)} aria-label={`Show photo ${index + 1} of ${place.photos.length}`} aria-pressed={photoIndex === index}><img src={photo} alt="" loading="lazy"/></button>)}</div>
+        <div className="gallery-arrows"><button onClick={() => stepPhoto(-1)} disabled={place.photos.length < 2}>‹ Previous</button><span>{photoIndex + 1} / {place.photos.length}</span><button onClick={() => stepPhoto(1)} disabled={place.photos.length < 2}>Next ›</button></div>
+      </> : <><strong>{region === 'All' ? 'All places' : region}</strong><div className="place-grid">{visible.map(item => <button key={item.id} onClick={() => selectPlace(item.id)}><img src={item.photos[0]} alt="" loading="lazy"/><span>{item.name} · {item.photos.length}</span></button>)}</div></>}</div>
+    </div>
+    <div className="gallery-status"><span>RANA-16 photo album</span><span>{photoCount} photos</span></div>
+  </div>;
 }
 function ResumeViewer({ onClose }) {
   const closeButton = useRef(null);

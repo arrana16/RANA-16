@@ -72,3 +72,13 @@
 }
 .gallery-arrows button:disabled { opacity:.4; cursor:default; }
 .map-pin:focus-visible, .gallery button:focus-visible { outline:2px solid #b66c16; outline-offset:2px; }
+.map .map-artwork { display:block; width:100%; height:100%; transform-origin:0 0; transition:transform .45s ease; }
+.map-pin { transition:left .45s ease, top .45s ease; }
+.map-pin.on { z-index:1; }
+.selected-photo { height:75px; object-fit:contain; background:#e5eceb; }
+.photo-strip { display:flex; gap:3px; overflow-x:auto; padding:2px 1px 3px; scrollbar-width:thin; overscroll-behavior:contain; }
+.photo-strip button { flex:0 0 31px; height:25px; padding:1px; border:1px solid transparent; border-radius:2px; background:transparent; }
+.photo-strip button.selected { border-color:#367383; background:#d2e7e7; }
+.photo-strip img { display:block; width:100%; height:100%; object-fit:cover; border-radius:1px; }
+.gallery-arrows span { color:#536c70; font-size:8px; }
+@media (prefers-reduced-motion: reduce) { .map .map-artwork, .map-pin { transition:none; } }
