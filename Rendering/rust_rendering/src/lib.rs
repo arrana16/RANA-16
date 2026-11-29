@@ -539,7 +539,8 @@ impl State {
 
     pub fn resize(&mut self, width: u32, height: u32) {
         let logical_width = width as f64 / self.window.scale_factor();
-        self.camera.set_portrait_phone(logical_width <= 600.0 && width < height);
+        self.camera
+            .set_portrait_phone(logical_width <= 600.0 && width < height);
         if width == self.config.width && height == self.config.height {
             if self.depth_view.is_some() {
                 return;
@@ -1143,6 +1144,12 @@ impl State {
         let commands = encoder.finish();
         self.queue.submit([commands]);
         self.queue.present(frame);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(canvas) = self.window.canvas() {
+            if !canvas.has_attribute("data-renderer-ready") {
+                let _ = canvas.set_attribute("data-renderer-ready", "true");
+            }
+        }
         if self.benchmark_end.is_some_and(|end| Instant::now() < end) {
             #[cfg(target_arch = "wasm32")]
             {
@@ -1243,15 +1250,17 @@ impl ApplicationHandler<AppEvent> for App {
             // proxy to send the results to the event loop
             if let Some(proxy) = self.proxy.take() {
                 wasm_bindgen_futures::spawn_local(async move {
-                    assert!(
-                        proxy
-                            .send_event(AppEvent::Ready(Box::new(
-                                State::new(window)
-                                    .await
-                                    .expect("Unable to create canvas!!!")
-                            )))
-                            .is_ok()
-                    )
+                    match State::new(window.clone()).await {
+                        Ok(state) => {
+                            let _ = proxy.send_event(AppEvent::Ready(Box::new(state)));
+                        }
+                        Err(error) => {
+                            log::error!("Unable to initialize renderer: {error:#}");
+                            if let Some(canvas) = window.canvas() {
+                                let _ = canvas.set_attribute("data-renderer-error", "true");
+                            }
+                        }
+                    }
                 });
             }
         }

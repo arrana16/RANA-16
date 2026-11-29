@@ -58,3 +58,29 @@ canvas:focus-visible {
   color: #222;
   font: 13px system-ui, sans-serif;
 }
+
+.renderer-shell { height: 100%; }
+.renderer-shell canvas { pointer-events: none; opacity: 0; transition: opacity 700ms ease; }
+.renderer-shell.is-ready canvas { pointer-events: auto; opacity: 1; }
+.renderer-shell:not(.is-ready) .device-html-screen,
+.renderer-shell:not(.is-ready) .device-side-indicator,
+.renderer-shell:not(.is-ready) .device-button-labels { opacity: 0; pointer-events: none !important; }
+.renderer-shell.is-ready .device-html-screen,
+.renderer-shell.is-ready .device-side-indicator,
+.renderer-shell.is-ready .device-button-labels { transition: opacity 700ms ease; }
+.loading-overlay { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 1; transition: opacity 600ms ease; }
+.is-ready .loading-overlay { opacity: 0; }
+.loading-outline { position: absolute; width: min(42vw, 39vh, 375px); height: auto; stroke: #65736c; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.outline-body, .outline-details { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-device 2.8s ease-out forwards; }
+.outline-details { animation-delay: .45s; animation-duration: 3s; opacity: .7; }
+@keyframes draw-device { to { stroke-dashoffset: 0; } }
+.loading-message { display: grid; gap: 10px; justify-items: center; color: #56665c; font: 11px 'Departure Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+.loading-pill { width: 112px; height: 5px; padding: 2px; border: 1px solid #89988c; border-radius: 999px; overflow: hidden; }
+.loading-pill div { height: 100%; width: 35%; border-radius: inherit; background: #65786b; animation: loading-sweep 1.4s ease-in-out infinite alternate; }
+@keyframes loading-sweep { from { transform: translateX(0); } to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) {
+  .renderer-shell canvas, .loading-overlay, .renderer-shell.is-ready .device-html-screen,
+  .renderer-shell.is-ready .device-side-indicator, .renderer-shell.is-ready .device-button-labels { transition: none; }
+  .outline-body, .outline-details { animation: none; stroke-dashoffset: 0; }
+  .loading-pill div { animation: none; width: 100%; opacity: .6; }
+}

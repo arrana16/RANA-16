@@ -8,7 +8,6 @@ const HEIGHT: u32 = 320;
 const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const BUTTON_MIN: Vec2 = Vec2::new(0.14, 0.25);
 const BUTTON_MAX: Vec2 = Vec2::new(0.86, 0.75);
-const LABEL_OFF: &[u8] = b"TURN ON";
 const LABEL_ON: &[u8] = b"TURN OFF";
 const UI_VERTEX_CAPACITY: usize = 6 * (2 + LABEL_ON.len() * 5 * 7);
 
@@ -334,8 +333,8 @@ impl DeviceScreen {
         if !self.dirty {
             return;
         }
-        let vertices = button_vertices(self.on, self.pressed);
-        queue.write_buffer(&self.ui_buffer, 0, bytemuck::cast_slice(&vertices));
+        let vertices: Vec<UiVertex> = Vec::new();
+        let _ = queue;
         let attachments = [Some(wgpu::RenderPassColorAttachment {
             view: &self.texture,
             depth_slice: None,
@@ -371,67 +370,6 @@ impl DeviceScreen {
 }
 
 type UiVertex = [f32; 5];
-
-fn button_vertices(on: bool, pressed: bool) -> Vec<UiVertex> {
-    let mut vertices = Vec::new();
-    let size = Vec2::new(WIDTH as f32, HEIGHT as f32);
-    let min = BUTTON_MIN * size;
-    let max = BUTTON_MAX * size;
-    let (label, border, fill) = if on {
-        (LABEL_ON, [0.24, 0.60, 0.44], [0.03, 0.20, 0.12])
-    } else {
-        (LABEL_OFF, [0.29, 0.48, 0.69], [0.09, 0.16, 0.25])
-    };
-    let fill = if pressed {
-        fill.map(|value| value * 0.45)
-    } else {
-        fill
-    };
-    let inset = Vec2::splat(4.0);
-    add_rect(&mut vertices, min, max, border);
-    add_rect(&mut vertices, min + inset, max - inset, fill);
-
-    let scale = 6.0;
-    let label_size = Vec2::new((label.len() * 6 - 1) as f32, 7.0) * scale;
-    let start = (min + max - label_size) * 0.5;
-    for (index, &letter) in label.iter().enumerate() {
-        for (row, mask) in glyph(letter).into_iter().enumerate() {
-            for column in 0..5 {
-                if mask & (1 << (4 - column)) != 0 {
-                    let pixel = start + Vec2::new((index * 6 + column) as f32, row as f32) * scale;
-                    add_rect(
-                        &mut vertices,
-                        pixel,
-                        pixel + Vec2::splat(scale),
-                        [0.91, 0.95, 0.99],
-                    );
-                }
-            }
-        }
-    }
-    vertices
-}
-
-fn add_rect(vertices: &mut Vec<UiVertex>, min: Vec2, max: Vec2, [r, g, b]: [f32; 3]) {
-    let pixel_to_clip = Vec2::new(2.0 / WIDTH as f32, -2.0 / HEIGHT as f32);
-    let corners = [min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)];
-    for index in [0, 1, 2, 0, 2, 3] {
-        let clip = corners[index] * pixel_to_clip + Vec2::new(-1.0, 1.0);
-        vertices.push([clip.x, clip.y, r, g, b]);
-    }
-}
-
-fn glyph(letter: u8) -> [u8; 7] {
-    match letter {
-        b'T' => [31, 4, 4, 4, 4, 4, 4],
-        b'U' => [17, 17, 17, 17, 17, 17, 14],
-        b'R' => [30, 17, 17, 30, 20, 18, 17],
-        b'N' => [17, 25, 25, 21, 19, 19, 17],
-        b'O' => [14, 17, 17, 17, 17, 17, 14],
-        b'F' => [31, 16, 16, 30, 16, 16, 16],
-        _ => [0; 7],
-    }
-}
 
 #[cfg(test)]
 mod tests {
