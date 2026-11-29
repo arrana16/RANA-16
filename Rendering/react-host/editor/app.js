@@ -42,10 +42,8 @@ $('#writeup-upload').onclick = () => {
   imageSelection = [input.selectionStart, input.selectionEnd];
   $('#writeup-file').click();
 };
-async function uploadImage(event, target) {
-  const input = event.target, file = input.files[0];
-  input.value = '';
-  if (!file) return;
+async function uploadImage(file, target, selection) {
+  if (!file || uploading) return;
   if (file.size > 10 * 1024 * 1024) { message('Images must be 10 MB or smaller.', true); return; }
   uploading = true; form.elements.body.readOnly = true; message('Uploading image…');
   try {
@@ -56,7 +54,7 @@ async function uploadImage(event, target) {
     else {
       const body = form.elements.body;
       const alt = file.name.replace(/\.[^.]+$/, '').replace(/[\[\]\\]/g, ' ').trim() || 'Project image';
-      body.setRangeText(`![${alt}](${result.url})`, ...imageSelection, 'end');
+      body.setRangeText(`![${alt}](${result.url})`, ...selection, 'end');
       body.focus();
     }
     changed();
@@ -64,8 +62,40 @@ async function uploadImage(event, target) {
   } catch (error) { message(error.message, true); }
   finally { uploading = false; form.elements.body.readOnly = false; }
 }
-$('#cover-file').onchange = event => uploadImage(event, 'cover');
-$('#writeup-file').onchange = event => uploadImage(event, 'writeup');
+$('#cover-file').onchange = event => { const file = event.target.files[0]; event.target.value = ''; uploadImage(file, 'cover'); };
+$('#writeup-file').onchange = event => { const file = event.target.files[0]; event.target.value = ''; uploadImage(file, 'writeup', imageSelection); };
+
+// Prevent a dropped file outside a drop zone from navigating away from the editor.
+window.addEventListener('dragover', event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); });
+window.addEventListener('drop', event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); });
+for (const [zone, target] of [[$('#cover-drop'), 'cover'], [$('#writeup-drop'), 'writeup']]) {
+  let dragDepth = 0;
+  zone.addEventListener('dragenter', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    dragDepth++;
+    zone.classList.add('dragging');
+  });
+  zone.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = uploading ? 'none' : 'copy';
+  });
+  zone.addEventListener('dragleave', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    if (--dragDepth <= 0) { dragDepth = 0; zone.classList.remove('dragging'); }
+  });
+  zone.addEventListener('drop', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    dragDepth = 0;
+    zone.classList.remove('dragging');
+    if (uploading) { message('Wait for the image to finish uploading.', true); return; }
+    if (event.dataTransfer.files.length !== 1) { message('Drop one image at a time.', true); return; }
+    const body = form.elements.body;
+    uploadImage(event.dataTransfer.files[0], target, [body.selectionStart, body.selectionEnd]);
+  });
+}
 $('#new').onclick = () => select({ name: '', metadata: {}, body: '', version: null });
 $('#search').oninput = renderList;
 form.oninput = changed;
