@@ -7,7 +7,8 @@
     "wasm:build": "wasm-pack build ../rust_rendering --target web --out-dir ../react-host/pkg --out-name rust_renderer",
     "dev": "npm run wasm:build && vite",
     "build": "npm run wasm:build && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "editor": "node editor/server.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

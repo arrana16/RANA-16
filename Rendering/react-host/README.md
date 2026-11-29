@@ -88,6 +88,13 @@ Photos. Escape returns to the device view. The résumé uses `public/assets/resu
 `public/assets/resume-preview.png`. When replacing the PDF, regenerate the
 preview with `pdftoppm -f 1 -l 1 -r 150 -png -singlefile public/assets/resume.pdf public/assets/resume-preview`.
 
+### Project editor
+
+Run `npm install` once, then `npm run editor` and open the local URL printed in
+the terminal. The editor lets you create, edit, preview, and delete projects in
+`src/projects`. Saving updates the Markdown files directly; it does not publish
+the site. Restart or rebuild the site after adding a project.
+
 ### Adding a project
 
 Create a `.md` file in `src/projects`. Vite discovers it at build time; no
