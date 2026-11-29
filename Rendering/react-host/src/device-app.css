@@ -146,3 +146,18 @@
 .photo-strip::-webkit-scrollbar { display:none; }
 .resume-overlay.embedded .photo-modal-image { padding:4px; }
 .resume-overlay.embedded .photo-modal footer { padding:4px 8px; }
+
+/* Make the atlas controls and place menu easier to read and select. */
+.filters { height:32px; gap:5px; padding:0 8px; }
+.filters b { font-size:9px; margin-right:3px; }
+.filters button { padding:5px 8px; font-size:11px; white-space:nowrap; }
+.filters > span { font-size:10px; white-space:nowrap; }
+.map-panel > strong, .gallery-content > strong { font-size:12px; }
+.map-panel p, .place-grid button { font-size:11px; }
+.place-grid { gap:7px; }
+.place-grid img { height:52px; }
+.gallery-status { height:22px; font-size:10px; }
+.text-button, .gallery-arrows button { font-size:11px !important; }
+.gallery-arrows span { font-size:10px; }
+.showing-place .photo-strip { flex-basis:50px; }
+.showing-place .photo-strip button { flex-basis:40px; }
