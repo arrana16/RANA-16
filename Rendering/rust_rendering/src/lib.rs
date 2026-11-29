@@ -761,6 +761,12 @@ impl State {
                 transform.transform_vector3(glam::Vec3::new(vertex[7], vertex[8], vertex[9]));
             vertex[0..3].copy_from_slice(&point.to_array());
             vertex[7..10].copy_from_slice(&normal.to_array());
+            if control < 4 {
+                // A cap in the well receives less ambient light than the raised cap.
+                for channel in &mut vertex[3..6] {
+                    *channel *= 1.0 - 0.30 * amount;
+                }
+            }
         }
         self.queue.write_buffer(
             &self.vertex_buffer,

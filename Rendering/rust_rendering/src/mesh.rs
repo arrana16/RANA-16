@@ -176,6 +176,7 @@ impl DeviceMesh {
                 *index = bases[control] + (*index & 0x00ff_ffff);
             }
         }
+        cut_arrow_wells(&mut vertices, &mut body_indices, &controls, bases[0]);
         let screen = ScreenSurface::from_mesh(&vertices, &screen_indices, &body_indices)?;
         let body_index_count = u32::try_from(body_indices.len())?;
         body_indices.extend(screen_indices);
@@ -191,9 +192,201 @@ impl DeviceMesh {
     }
 }
 
+// Cut a well around each arrow's convex footprint. The original CAD body has
+// an unbroken front face beneath the separate caps, so simply translating the
+// caps would hide them at the surface. Clip that face and build real walls and
+// a floor, keeping both the camera and shadow geometry consistent.
+fn cut_arrow_wells(
+    vertices: &mut Vec<MeshVertex>,
+    indices: &mut Vec<u32>,
+    controls: &[ControlMesh],
+    control_base: u32,
+) {
+    use glam::Vec2;
+
+    fn cross(a: Vec2, b: Vec2) -> f32 {
+        a.x * b.y - a.y * b.x
+    }
+    fn point(v: &MeshVertex) -> Vec2 {
+        Vec2::new(v[0], v[1])
+    }
+    fn side(a: Vec2, b: Vec2, p: Vec2) -> f32 {
+        cross(b - a, p - a)
+    }
+    fn interpolate(a: MeshVertex, b: MeshVertex, t: f32) -> MeshVertex {
+        std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+    }
+    fn split(poly: &[MeshVertex], a: Vec2, b: Vec2) -> (Vec<MeshVertex>, Vec<MeshVertex>) {
+        let mut inside = Vec::new();
+        let mut outside = Vec::new();
+        for i in 0..poly.len() {
+            let p = poly[i];
+            let q = poly[(i + 1) % poly.len()];
+            let sp = side(a, b, point(&p));
+            let sq = side(a, b, point(&q));
+            if sp >= 0.0 {
+                inside.push(p);
+            } else {
+                outside.push(p);
+            }
+            if (sp < 0.0 && sq > 0.0) || (sp > 0.0 && sq < 0.0) {
+                let v = interpolate(p, q, sp / (sp - sq));
+                inside.push(v);
+                outside.push(v);
+            }
+        }
+        (inside, outside)
+    }
+    fn triangulate(poly: &[MeshVertex], vertices: &mut Vec<MeshVertex>, indices: &mut Vec<u32>) {
+        if poly.len() < 3 {
+            return;
+        }
+        let base = vertices.len() as u32;
+        vertices.extend_from_slice(poly);
+        for i in 1..poly.len() - 1 {
+            indices.extend([base, base + i as u32, base + i as u32 + 1]);
+        }
+    }
+    fn hull(control: &ControlMesh) -> Vec<Vec2> {
+        let mut points: Vec<Vec2> = control.vertices.iter().map(point).collect();
+        points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+        points.dedup_by(|a, b| a.distance_squared(*b) < 1e-8);
+        let mut lower: Vec<Vec2> = Vec::new();
+        for p in &points {
+            while lower.len() >= 2
+                && side(lower[lower.len() - 2], lower[lower.len() - 1], *p) <= 0.00001
+            {
+                lower.pop();
+            }
+            lower.push(*p);
+        }
+        let mut upper: Vec<Vec2> = Vec::new();
+        for p in points.iter().rev() {
+            while upper.len() >= 2
+                && side(upper[upper.len() - 2], upper[upper.len() - 1], *p) <= 0.00001
+            {
+                upper.pop();
+            }
+            upper.push(*p);
+        }
+        lower.pop();
+        upper.pop();
+        lower.extend(upper);
+        let center = lower.iter().copied().sum::<Vec2>() / lower.len() as f32;
+        // A narrow reveal leaves clearance without touching adjacent controls.
+        lower
+            .into_iter()
+            .map(|p| p + (p - center).normalize_or_zero() * 0.20)
+            .collect()
+    }
+
+    let control_end = vertices.len() as u32;
+    for control in &controls[..4] {
+        let outline = hull(control);
+        let min = outline.iter().copied().reduce(Vec2::min).unwrap();
+        let max = outline.iter().copied().reduce(Vec2::max).unwrap();
+        let mut next = Vec::new();
+        for triangle in indices.chunks_exact(3) {
+            let [a, b, c] = [triangle[0], triangle[1], triangle[2]];
+            let original = [
+                vertices[a as usize],
+                vertices[b as usize],
+                vertices[c as usize],
+            ];
+            // Only the flat front of the case is cut, never the moving caps.
+            let tri_min = original.iter().map(point).reduce(Vec2::min).unwrap();
+            let tri_max = original.iter().map(point).reduce(Vec2::max).unwrap();
+            if tri_max.cmplt(min).any()
+                || tri_min.cmpgt(max).any()
+                || triangle
+                    .iter()
+                    .any(|&i| i >= control_base && i < control_end)
+                || original.iter().any(|v| v[2].abs() > 0.001 || v[9] < 0.9)
+            {
+                next.extend_from_slice(triangle);
+                continue;
+            }
+            let mut remainder = original.to_vec();
+            for i in 0..outline.len() {
+                if remainder.len() < 3 {
+                    break;
+                }
+                let (inside, outside) =
+                    split(&remainder, outline[i], outline[(i + 1) % outline.len()]);
+                triangulate(&outside, vertices, &mut next);
+                remainder = inside;
+            }
+        }
+        *indices = next;
+
+        // Dark metal walls and floor make the recess legible from oblique views.
+        let make = |p: Vec2, z: f32, normal: Vec3| -> MeshVertex {
+            [
+                p.x, p.y, z, 0.12, 0.12, 0.12, 1.0, normal.x, normal.y, normal.z, 0.4, 0.8, 0.0,
+                0.0,
+            ]
+        };
+        for i in 0..outline.len() {
+            let a = outline[i];
+            let b = outline[(i + 1) % outline.len()];
+            let edge = (b - a).normalize_or_zero();
+            let normal = Vec3::new(-edge.y, edge.x, 0.0);
+            let wall = [
+                make(a, 0.0, normal),
+                make(b, 0.0, normal),
+                make(b, -4.0, normal),
+                make(a, -4.0, normal),
+            ];
+            triangulate(&wall, vertices, indices);
+        }
+        let floor: Vec<_> = outline.iter().map(|&p| make(p, -4.0, Vec3::Z)).collect();
+        triangulate(&floor, vertices, indices);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arrow_wells_have_open_fronts_and_a_floor() {
+        let mesh = DeviceMesh::load().unwrap();
+        let control_start =
+            (mesh.controls[0].offset as usize / std::mem::size_of::<MeshVertex>()) as u32;
+        let last = mesh.controls.last().unwrap();
+        let control_end =
+            (last.offset as usize / std::mem::size_of::<MeshVertex>() + last.vertices.len()) as u32;
+        for (x, y) in [
+            (-27.5, -24.0),
+            (-45.0, -40.0),
+            (-27.5, -55.0),
+            (-10.0, -40.0),
+        ] {
+            let distances: Vec<_> = mesh.indices[..mesh.body_index_count as usize]
+                .chunks_exact(3)
+                .filter(|triangle| {
+                    triangle
+                        .iter()
+                        .all(|&i| i < control_start || i >= control_end)
+                })
+                .filter_map(|triangle| {
+                    let points = [triangle[0], triangle[1], triangle[2]].map(|i| {
+                        let v = mesh.vertices[i as usize];
+                        Vec3::new(v[0], v[1], v[2])
+                    });
+                    crate::screen::ray_distance(Vec3::new(x, y, 5.0), Vec3::NEG_Z, points)
+                })
+                .collect();
+            assert!(
+                !distances.iter().any(|d| (*d - 5.0).abs() < 0.01),
+                "front still covers {x}, {y}"
+            );
+            assert!(
+                distances.iter().any(|d| (*d - 9.0).abs() < 0.01),
+                "missing floor at {x}, {y}"
+            );
+        }
+    }
 
     #[test]
     fn every_control_has_separate_geometry_and_hit_triangles() {

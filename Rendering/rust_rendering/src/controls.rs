@@ -75,29 +75,13 @@ pub(crate) fn pointer_on_front(projection: Mat4, viewport: Vec2, point: Vec2) ->
     (t >= 0.0 && t <= 1.0).then_some(near + direction * t)
 }
 
-// The four arrow caps rock about their inner edge like a directional pad.
+// Arrow caps travel straight into the matching wells in the case.
 pub(crate) fn control_transform(control: usize, amount: f32, slider: f32) -> Mat4 {
-    let (pivot, rotation) = match control {
-        0 => (
-            Vec3::new(-27.5, -31.28, 0.0),
-            Mat4::from_rotation_x(-0.12 * amount),
-        ),
-        1 => (
-            Vec3::new(-36.22, -40.0, 0.0),
-            Mat4::from_rotation_y(-0.12 * amount),
-        ),
-        2 => (
-            Vec3::new(-27.5, -48.72, 0.0),
-            Mat4::from_rotation_x(0.12 * amount),
-        ),
-        3 => (
-            Vec3::new(-18.78, -40.0, 0.0),
-            Mat4::from_rotation_y(0.12 * amount),
-        ),
-        SLIDER => return Mat4::from_translation(Vec3::Y * slider_offset(slider)),
-        _ => return Mat4::from_translation(Vec3::NEG_Z * amount),
-    };
-    Mat4::from_translation(pivot) * rotation * Mat4::from_translation(-pivot)
+    match control {
+        SLIDER => Mat4::from_translation(Vec3::Y * slider_offset(slider)),
+        0..=3 => Mat4::from_translation(Vec3::NEG_Z * (2.8 * amount)),
+        _ => Mat4::from_translation(Vec3::NEG_Z * amount),
+    }
 }
 
 #[cfg(test)]
@@ -119,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn slider_clamps_and_arrows_rock_inwards() {
+    fn slider_clamps_and_arrows_move_straight_inwards() {
         assert_eq!(slider_value(-100.0), 0.0);
         assert_eq!(slider_value(0.0), 1.0);
         assert!((slider_value(-42.5) - 0.5).abs() < 1e-6);
@@ -129,7 +113,10 @@ mod tests {
             (2, Vec3::new(-27.5, -63.35, 0.0)),
             (3, Vec3::new(-4.15, -40.0, 0.0)),
         ] {
-            assert!(control_transform(id, 1.0, 0.5).transform_point3(tip).z < -1.0);
+            let moved = control_transform(id, 1.0, 0.5).transform_point3(tip);
+            assert_eq!(moved.x, tip.x);
+            assert_eq!(moved.y, tip.y);
+            assert!((moved.z + 2.8).abs() < 1e-5);
         }
     }
 }
