@@ -13,17 +13,18 @@ body,
   overscroll-behavior: none;
 }
 
-/* Fade the top of the photograph into the sky while anchoring its foreground. */
+/* Keep the mountain range as a quiet detail along the bottom edge. */
 body::before {
   content: "";
   position: fixed;
   bottom: 0;
   left: 50%;
   width: max(100vw, 140vh);
-  aspect-ratio: 1987 / 896;
+  aspect-ratio: 1987 / 480;
   transform: translateX(-50%);
-  background: url("./assets/rocky-background.png") center bottom / 100% 100% no-repeat;
-  mask-image: linear-gradient(to bottom, transparent, #000 32%);
+  background: url("./assets/mountains-muted.png") center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(to bottom, transparent, #000 65%);
+  opacity: 0.48;
   pointer-events: none;
 }
 
