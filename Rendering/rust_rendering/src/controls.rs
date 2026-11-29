@@ -3,7 +3,8 @@ use web_time::Instant;
 
 pub(crate) const SLIDER: usize = 11;
 const SLIDER_BOTTOM: f32 = -65.0;
-const SLIDER_TOP: f32 = -20.0;
+// Keep the knob center one radius inside the rounded top of the track.
+const SLIDER_TOP: f32 = -25.0;
 const PRESS_SECONDS: f32 = 0.09;
 const RELEASE_SECONDS: f32 = 0.13;
 
@@ -121,7 +122,9 @@ mod tests {
     fn slider_clamps_and_arrows_move_straight_inwards() {
         assert_eq!(slider_value(-100.0), 0.0);
         assert_eq!(slider_value(0.0), 1.0);
-        assert!((slider_value(-42.5) - 0.5).abs() < 1e-6);
+        assert!((slider_value(-45.0) - 0.5).abs() < 1e-6);
+        assert_eq!(slider_offset(1.0), 40.0);
+        assert_eq!(slider_value(-25.0), 1.0);
         for (id, tip) in [
             (0, Vec3::new(-27.5, -16.65, 0.0)),
             (1, Vec3::new(-50.85, -40.0, 0.0)),
