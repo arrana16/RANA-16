@@ -2,7 +2,7 @@
 
 RANA-16 is an interactive personal website built around a 3D handheld device. Its screen opens a desktop with About, Projects, Resume, and Photos, while the modeled buttons and directional pad provide another way to navigate.
 
-Visit [rana-16.vercel.app](https://rana-16.vercel.app/).
+Visit [arrana.io](https://arrana.io/).
 
 The device is rendered with Rust and wgpu, compiled to WebAssembly. A React interface is projected onto its screen, and Vite bundles the browser app.
 
