@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
 import { parse } from 'yaml';
 import './device-app.css';
 import { places } from './gallery-data';
@@ -19,11 +17,10 @@ const projects = Object.entries(files).map(([path, source]) => {
 function About() {
   return <div className="about-layout"><aside className="about-sidebar"><div className="photo-mount"><div className="portrait-crop"><img className="portrait" src={`${assets}portrait.png`} alt="Abdur-Rahman Rana" /></div></div><div className="origin"><img src={`${assets}globe.svg`} alt=""/><img src={`${assets}flag-canada.png`} alt="Canada"/><img src={`${assets}flag-pakistan.png`} alt="Pakistan"/></div><div className="location"><img src={`${assets}location.svg`} alt=""/> between atl/yyz</div></aside><div className="about-copy"><h1>Abdur-Rahman Rana</h1><p>I’m currently studying CS @ <strong className="tech">Georgia Tech</strong> and creative director @ <a className="sxgt" href="https://www.sxgt.org/" target="_blank" rel="noreferrer"><strong>SXGT</strong></a>. I’m interested in ML systems, HPC and HCI.</p><p>Last summer I worked at <a className="ditto" href="https://www.ditto.com/" target="_blank" rel="noreferrer"><strong>Ditto</strong></a> (not the dating app lol), where I built LangGraph agents, evals and backends.</p><p>If you want to reach out, send a message on <a href="https://x.com/durrana16" target="_blank" rel="noreferrer">twitter</a>, <a href="https://www.linkedin.com/in/abdur-rahman-rana-3b910928b/" target="_blank" rel="noreferrer">linkedin</a> or <a href="mailto:abdurrahman.rana0216@gmail.com">email</a>.</p></div></div>;
 }
-function Projects({ selected, setSelected, detail, setDetail }) {
+function Projects({ selected, setSelected }) {
   const project = projects[selected];
   if (!project) return <p>No projects yet. Add a Markdown file to src/projects.</p>;
-  if (detail) return <div className="article-scroll" key={project.id} data-control-scroll tabIndex={0} aria-label="Project article, scroll to read"><div className="article-hero"><img src={project.image || `${assets}device.png`} alt=""/><div><h1>{project.title}</h1><p>{project.description}</p></div></div><article className="markdown" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(project.body)) }} /><button className="small-button article-back" onClick={() => setDetail(false)}>‹ &nbsp;Back to projects</button></div>;
-  return <div className="projects-layout"><div className="project-preview"><div className="preview-heading"><b>PROJECTS</b><span>{selected + 1} / {projects.length}</span></div><img src={project.image || `${assets}device.png`} alt=""/><strong>{project.title}</strong><span>{project.description}</span></div><div className="project-library"><div className="library-heading"><b>PROJECTS</b><span>{projects.length} items</span></div><div className="project-list">{projects.map((item, i) => <button key={item.id} onClick={() => { if (i === selected) setDetail(true); else setSelected(i); }} className={i === selected ? 'project-row selected' : 'project-row'} aria-pressed={i === selected}><strong>{item.title}</strong><span>{item.category}</span></button>)}</div></div></div>;
+  return <div className="projects-layout"><a className="project-preview" href={project.repository} target="_blank" rel="noopener noreferrer" aria-label={`Open ${project.title}`}><div className="preview-heading"><b>PROJECTS</b><span>{selected + 1} / {projects.length}</span></div><img src={project.image || `${assets}device.png`} alt=""/><strong>{project.title}</strong><span>{project.description}</span></a><div className="project-library"><div className="library-heading"><b>PROJECTS</b><span>{projects.length} items</span></div><div className="project-list">{projects.map((item, i) => <a key={item.id} href={item.repository} target="_blank" rel="noopener noreferrer" onMouseEnter={() => setSelected(i)} onFocus={() => setSelected(i)} className={i === selected ? 'project-row selected' : 'project-row'}><strong>{item.title}</strong><span>{item.category}</span></a>)}</div></div></div>;
 }
 function Gallery({ backRef, hardwareActivation }) {
   const [region, setRegion] = useState('All');
@@ -133,7 +130,6 @@ export default function DevicePage() {
   );
   const [transition, setTransition] = useState({ phase: 'idle', target: null });
   const [selected, setSelected] = useState(0);
-  const [detail, setDetail] = useState(false);
   const [now, setNow] = useState(new Date());
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(timer); }, []);
   const closeResume = useCallback(() => setResumeExpanded(false), []);
@@ -142,13 +138,10 @@ export default function DevicePage() {
   function navigate(next) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setPage(next);
-      setDetail(false);
       setTransition({ phase: 'idle', target: null });
     } else if (next !== page || transition.phase !== 'idle') {
       // While the window is closing, the latest selection wins.
       setTransition({ phase: 'closing', target: next });
-    } else {
-      setDetail(false);
     }
   }
   useEffect(() => {
@@ -158,7 +151,6 @@ export default function DevicePage() {
         if (event.detail.control === 'enter' && !event.detail.cancelled) { navigation.current.enter(); return; }
         if (event.detail.control === 'back' && !event.detail.cancelled) {
           if (resumeExpanded) closeResume();
-          else if (page === 'projects' && detail) setDetail(false);
           else if (page === 'photos') galleryBack.current?.();
           return;
         }
@@ -184,19 +176,19 @@ export default function DevicePage() {
     canvas?.addEventListener('rana-slider', handleSlider);
     return () => { canvas?.removeEventListener('rana-control', handleControl); canvas?.removeEventListener('rana-slider', handleSlider); };
   });
-  useEffect(() => { navigation.current.clear(); }, [page, detail, resumeExpanded]);
+  useEffect(() => { navigation.current.clear(); }, [page, resumeExpanded]);
   function syncSlider(value) {
     document.getElementById('canvas')?.dispatchEvent(new CustomEvent('rana-set-slider', { detail: value }));
   }
   useEffect(() => {
     if (sliderMode === 'brightness') syncSlider(brightness);
     else syncSlider(1 - scrollInfo.progress);
-  }, [sliderMode, page, detail]);
+  }, [sliderMode, page]);
 
   useEffect(() => {
     const root = document.querySelector(resumeExpanded === 'embedded' ? '.resume-overlay.embedded' : '.window-content');
     if (!root) return;
-    const selectors = { projects: detail ? '.article-scroll' : '.project-list', resume: resumeExpanded === 'embedded' ? '.resume-modal-scroll' : '.resume-view', photos: '.gallery-content.showing-place .photo-strip, .gallery-content:not(.showing-place)' };
+    const selectors = { projects: '.project-list', resume: resumeExpanded === 'embedded' ? '.resume-modal-scroll' : '.resume-view', photos: '.gallery-content.showing-place .photo-strip, .gallery-content:not(.showing-place)' };
     let target;
     const observer = new ResizeObserver(update);
     function update() {
@@ -218,19 +210,18 @@ export default function DevicePage() {
     mutations.observe(root, { childList: true, subtree: true, characterData: true });
     update();
     return () => { mutations.disconnect(); observer.disconnect(); target?.removeEventListener('scroll', update); scrollTarget.current = null; };
-  }, [page, detail, sliderMode, resumeExpanded]);
+  }, [page, sliderMode, resumeExpanded]);
 
   function finishTransition(event) {
     if (event.target !== event.currentTarget) return;
     if (transition.phase === 'closing') {
       setPage(transition.target);
-      setDetail(false);
       setTransition({ phase: 'opening', target: null });
     } else if (transition.phase === 'opening') {
       setTransition({ phase: 'idle', target: null });
     }
   }
-  return <><div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 personal desktop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); zoomOut(); } }}><div className="desktop" style={{ filter: `brightness(${0.7 + brightness * 0.6})` }}><header className="desktop-menu"><b>RANA—16</b><div className="menu-right"><a href="https://github.com/arrana16" target="_blank" rel="noreferrer" aria-label="GitHub"><img src={`${assets}github.svg`} alt=""/></a><a href="https://x.com/durrana16" target="_blank" rel="noreferrer" aria-label="X"><img src={`${assets}x.svg`} alt=""/></a><a href="https://www.linkedin.com/in/abdur-rahman-rana-3b910928b/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><img src={`${assets}linkedin.svg`} alt=""/></a><a href="mailto:abdurrahman.rana0216@gmail.com" aria-label="Email"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="m2 4 6 4.5L14 4"/></svg></a><span>{time}</span><span className="battery" aria-label="Battery"/></div></header><main className={`app-window ${transition.phase}`} onAnimationEnd={finishTransition} aria-busy={transition.phase !== 'idle'}><div className="titlebar">{page === 'projects' && detail && <button className="small-button title-back" onClick={() => setDetail(false)}>‹ &nbsp;Projects</button>}{page === 'about' ? 'About' : page === 'projects' ? detail ? projects[selected]?.title : 'Projects' : page === 'resume' ? 'Resume.pdf — Preview' : 'Photos — Atlas'}</div><div className="window-content">{page === 'about' ? <About/> : page === 'projects' ? <Projects {...{ selected, setSelected, detail, setDetail }}/> : page === 'resume' ? <Resume onExpand={() => setResumeExpanded(hardwareActivation.current ? 'embedded' : 'modal')}/> : <Gallery backRef={galleryBack} hardwareActivation={hardwareActivation}/>}</div></main><nav className="dock" aria-label="Desktop pages">{[['about','ABOUT'],['projects','PROJECTS'],['resume','RESUME'],['photos','PHOTOS']].map(([id,label]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav></div>{resumeExpanded && <ResumeViewer onClose={closeResume} embedded={resumeExpanded === 'embedded'}/>}</div><div id="device-side-indicator" className="device-side-indicator" role="status" aria-label={sliderMode === 'scroll' ? (scrollInfo.fraction === 1 ? 'Slider controls scrolling, page fully visible' : `Slider controls scrolling, ${Math.round(scrollInfo.progress * 100)} percent`) : `Slider controls brightness, ${Math.round(brightness * 100)} percent`}><div className={`side-track ${sliderMode}`}>
+  return <><div id="device-html-screen" className="device-html-screen" aria-label="RANA-16 personal desktop" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); zoomOut(); } }}><div className="desktop" style={{ filter: `brightness(${0.7 + brightness * 0.6})` }}><header className="desktop-menu"><b>RANA—16</b><div className="menu-right"><a href="https://github.com/arrana16" target="_blank" rel="noreferrer" aria-label="GitHub"><img src={`${assets}github.svg`} alt=""/></a><a href="https://x.com/durrana16" target="_blank" rel="noreferrer" aria-label="X"><img src={`${assets}x.svg`} alt=""/></a><a href="https://www.linkedin.com/in/abdur-rahman-rana-3b910928b/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><img src={`${assets}linkedin.svg`} alt=""/></a><a href="mailto:abdurrahman.rana0216@gmail.com" aria-label="Email"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="m2 4 6 4.5L14 4"/></svg></a><span>{time}</span><span className="battery" aria-label="Battery"/></div></header><main className={`app-window ${transition.phase}`} onAnimationEnd={finishTransition} aria-busy={transition.phase !== 'idle'}><div className="titlebar">{page === 'about' ? 'About' : page === 'projects' ? 'Projects' : page === 'resume' ? 'Resume.pdf — Preview' : 'Photos — Atlas'}</div><div className="window-content">{page === 'about' ? <About/> : page === 'projects' ? <Projects {...{ selected, setSelected }}/> : page === 'resume' ? <Resume onExpand={() => setResumeExpanded(hardwareActivation.current ? 'embedded' : 'modal')}/> : <Gallery backRef={galleryBack} hardwareActivation={hardwareActivation}/>}</div></main><nav className="dock" aria-label="Desktop pages">{[['about','ABOUT'],['projects','PROJECTS'],['resume','RESUME'],['photos','PHOTOS']].map(([id,label]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav></div>{resumeExpanded && <ResumeViewer onClose={closeResume} embedded={resumeExpanded === 'embedded'}/>}</div><div id="device-side-indicator" className="device-side-indicator" role="status" aria-label={sliderMode === 'scroll' ? (scrollInfo.fraction === 1 ? 'Slider controls scrolling, page fully visible' : `Slider controls scrolling, ${Math.round(scrollInfo.progress * 100)} percent`) : `Slider controls brightness, ${Math.round(brightness * 100)} percent`}><div className={`side-track ${sliderMode}`}>
     {Array.from({ length: 24 }, (_, index) => {
       const span = Math.max(2, Math.min(23, Math.round(scrollInfo.fraction * 24)));
       const start = Math.round(scrollInfo.progress * (24 - span));

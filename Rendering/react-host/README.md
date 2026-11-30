@@ -52,7 +52,7 @@ open for further controls. Press Escape or click outside the device to return.
 The four buttons beneath the screen select About, Projects, Resume, and Photos
 from left to right. The directional pad moves the on-screen highlight and the
 center button activates it. The small button below-left of the D-pad goes back
-from project details, a selected photo, or the resume viewer. On a scrollable reading area, up and down scroll,
+from a selected photo or the resume viewer. On a scrollable reading area, up and down scroll,
 and the center button selects links within the area. The four round buttons open the labeled GitHub, Twitter,
 LinkedIn, and email destinations. The slider scrolls the current
 page by default; press the round button above it to switch between scroll and
@@ -102,7 +102,7 @@ the site. Restart or rebuild the site after adding a project.
 ### Adding a project
 
 Create a `.md` file in `src/projects`. Vite discovers it at build time; no
-component changes are needed. Each file begins with YAML front matter:
+component changes are needed. Project entries link to the URL in `repository`; the Markdown body remains available for future write-ups. Each file begins with YAML front matter:
 
 ```md
 ---
@@ -117,8 +117,7 @@ Write the project story in **Markdown**. [Links](https://example.com), lists,
 headings, code blocks, and images are supported.
 ```
 
-`image` is optional and can also be an HTTPS URL. Markdown is rendered and
-sanitized in the browser. The initial entries are provisional summaries from
+`image` is optional and can also be an HTTPS URL. The Markdown body is retained in the source file. The initial entries are provisional summaries from
 public GitHub repository metadata and READMEs, so edit them as desired. Rebuild
 or restart the dev server after adding files.
 
